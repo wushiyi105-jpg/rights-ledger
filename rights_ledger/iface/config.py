@@ -2,6 +2,7 @@
 
 PRODUCT = {
   "name": "Rights Ledger",
+  "scope": "local",
   "slug": "rights-ledger",
   "pkg": "rights_ledger",
   "cn": "权利台账",
