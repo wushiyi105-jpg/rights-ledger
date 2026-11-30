@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-label="旧版票根插画缩略图">
+  <rect width="320" height="220" fill="#efe2d1"/>
+  <g transform="rotate(-5 160 110)">
+    <rect x="42" y="38" width="236" height="144" fill="#fbf5e9" stroke="#b28647"/>
+    <path d="M42 92h236" stroke="#7c1f2f" stroke-dasharray="5 5"/>
+    <text x="62" y="74" fill="#7c1f2f" font-family="Georgia, serif" font-size="13" letter-spacing="3">MIST HARBOR / TICKET</text>
+    <text x="62" y="130" fill="#2b1b18" font-family="Georgia, serif" font-size="26">ADMIT ONE</text>
+    <text x="62" y="158" fill="#755b53" font-family="Georgia, serif" font-size="10" letter-spacing="2">PRINT ONLY · 2026.11.15</text>
+    <circle cx="246" cy="64" r="17" fill="#7c1f2f"/>
+    <text x="240" y="69" fill="#fbf5e9" font-family="Georgia, serif" font-size="11">05</text>
+  </g>
+</svg>

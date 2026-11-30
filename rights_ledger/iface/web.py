@@ -1,239 +1,564 @@
-"""FastAPI + Jinja 页面装配。"""
+"""FastAPI + Jinja workbench for the rights archive."""
+
 from __future__ import annotations
 
-import csv
-import io
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from urllib.parse import quote
 
-from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from rights_ledger.adapters.db import init_db, store
+from rights_ledger.adapters import db
 from rights_ledger.adapters.model_api import OpenAICompatibleClient
+from rights_ledger.app import service
 from rights_ledger.app.assistant import generate_draft
-from rights_ledger.app.service import execute
-from rights_ledger.domain.reconcile import DomainError
+from rights_ledger.domain.checks import rows_by_asset
+from rights_ledger.domain.errors import DomainError, NotFound, RevisionConflict
 from rights_ledger.iface.config import PRODUCT
 from rights_ledger.iface.settings_store import SettingsError, SettingsStore
 from rights_ledger.ports.model_client import ModelClient, ModelError
 
 ROOT = Path(__file__).resolve().parents[2]
-SETTINGS_PATH = ROOT / "data" / "settings.json"
-SLUG = PRODUCT.get("slug") or PRODUCT.get("repo") or "rights-ledger"
-KIND = PRODUCT.get("kind") or SLUG
-settings_store = SettingsStore(SETTINGS_PATH)
+SLUG = PRODUCT["slug"]
+settings_store = SettingsStore(db.SETTINGS_PATH, default_unit="渠道")
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
 TEMPLATES.env.globals["p"] = PRODUCT
+TEMPLATES.env.globals["channels"] = PRODUCT["channels"]
+TEMPLATES.env.globals["asset_kinds"] = PRODUCT["asset_kinds"]
+TEMPLATES.env.globals["thumb_choices"] = PRODUCT["thumb_choices"]
 
 app = FastAPI(title=PRODUCT["name"])
 app.mount("/static", StaticFiles(directory=str(ROOT / "static")), name="static")
-init_db()
+db.init_db()
 
 
-def load_settings() -> dict[str, Any]:
-    return settings_store.read()
+def _render(request: Request, name: str, context: dict[str, Any] | None = None, status_code: int = 200):
+    payload = {"p": PRODUCT, "active": "", "error": "", "notice": ""}
+    payload.update(context or {})
+    return TEMPLATES.TemplateResponse(request, name, payload, status_code=status_code)
 
 
-def save_settings(display_name: str, unit: str) -> None:
-    settings_store.save_profile(display_name, unit)
+def _attachment_headers(filename: str) -> dict[str, str]:
+    """RFC 6266/5987 header that survives a Chinese evidence filename."""
+    fallback = filename.encode("ascii", "ignore").decode("ascii").replace('"', "_").strip() or "download.txt"
+    return {"Content-Disposition": f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(filename, safe='')}"}
 
 
-def build_model_client(config: dict[str, str]) -> ModelClient:
-    return OpenAICompatibleClient(
-        config["base_url"],
-        config["model"],
-        config["api_key"],
-        ROOT / "prompts" / f"{SLUG}_extract.md",
-    )
+@app.exception_handler(404)
+async def not_found_handler(request: Request, exc: HTTPException):
+    return _render(request, "not_found.html", {"message": str(exc.detail)}, status_code=404)
 
 
-def _save_draft(text: str) -> dict[str, Any]:
-    config = settings_store.ai_config()
-    if config is None:
-        raise SettingsError("尚未保存完整的 Base URL、模型名和 Key")
-    draft = generate_draft(text, build_model_client(config), PRODUCT["fields"], config["model"])
-    draft_id = uuid4().hex[:12]
-    store.save("assistant-draft", "draft", draft["fields"], draft, draft_id)
-    draft["draft_id"] = draft_id
-    return draft
-
-
-def values(request: Request) -> dict[str, str]:
-    return {name: request.query_params.get(name, "") for name in request.query_params}
+@app.get("/health", response_class=JSONResponse)
+def health():
+    ctx = service.dashboard()
+    return {
+        "status": "ok",
+        "version": PRODUCT["version"],
+        "assets": len(ctx.get("assets", [])),
+        "planned": ctx.get("counts", {}).get("planned", 0),
+        "checks": len(service.checks()),
+    }
 
 
 @app.get("/", response_class=HTMLResponse)
 def landing(request: Request):
-    sample = execute(PRODUCT["sample"])["result"]
-    return TEMPLATES.TemplateResponse(request, "landing.html", {"sample": sample})
+    ctx = service.dashboard("plan-mist-2026")
+    return _render(request, "landing.html", ctx)
 
 
 @app.get("/app", response_class=HTMLResponse)
 def workbench(request: Request):
-    draft = None
-    vals = {}
-    draft_id = request.query_params.get("draft")
-    if draft_id:
-        rec = store.get(draft_id)
-        if rec and rec["kind"] == "assistant-draft":
-            draft = rec
-            vals = rec["fields"]
-    return TEMPLATES.TemplateResponse(request, "index.html", {
-        "values": vals, "records": store.list("rights-ledger", 6), "draft": draft, "error": None,
-    })
+    ctx = service.dashboard()
+    ctx["active"] = "workbench"
+    return _render(request, "dashboard.html", ctx)
 
 
-@app.post("/app/run")
-async def run_product(request: Request):
+@app.get("/app/assets", response_class=HTMLResponse)
+def assets_page(request: Request):
+    return _render(request, "assets.html", {"assets": service.asset_list(), "active": "assets"})
+
+
+def _default_asset_values() -> dict[str, Any]:
+    return {
+        "name": "",
+        "kind": "图片",
+        "source_note": "",
+        "thumb": "assets/cover-blank.svg",
+        "evidence_title": "",
+        "document_version": "",
+        "page": "",
+        "quote": "",
+        "full_text": "",
+        "expiry": "",
+        "channels": "web",
+        "selected_channels": ["web"],
+        "credit": "",
+        "territory": "中国大陆",
+        "restrictions": "",
+        "ambiguity_note": "",
+        "term_status": "needs_review",
+        "evidence_status": "needs_review",
+    }
+
+
+def _asset_form_context(
+    values: dict[str, Any] | None = None, error: str = "", draft: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    return {"values": values or _default_asset_values(), "error": error, "draft": draft, "active": "assets"}
+
+
+@app.get("/app/assets/new", response_class=HTMLResponse)
+def asset_new_page(request: Request, draft: str = ""):
+    values = None
+    draft_payload = None
+    if draft:
+        rec = db.get_draft(draft)
+        if rec is None:
+            raise HTTPException(404, "AI 草稿不存在")
+        draft_payload = rec
+        values = service.draft_values(rec["payload"])
+    return _render(request, "asset_form.html", _asset_form_context(values, draft=draft_payload))
+
+
+def _asset_payload_from_form(form) -> tuple[dict[str, Any], dict[str, Any]]:
+    channels = [str(item) for item in (form.getlist("channels") or [])]
+    if not channels:
+        raw = str(form.get("channels_text") or "")
+        channels = [part.strip() for part in raw.replace("，", ",").split(",") if part.strip()]
+    payload = {
+        "name": str(form.get("name") or ""),
+        "kind": str(form.get("kind") or "图片"),
+        "source_note": str(form.get("source_note") or ""),
+        "thumb": str(form.get("thumb") or "assets/cover-blank.svg"),
+        "evidence_title": str(form.get("evidence_title") or ""),
+        "document_version": str(form.get("document_version") or ""),
+        "page": str(form.get("page") or ""),
+        "quote": str(form.get("quote") or ""),
+        "full_text": str(form.get("full_text") or ""),
+        "expiry": str(form.get("expiry") or ""),
+        "allowed_channels": channels,
+        "channels": ",".join(channels),
+        "selected_channels": channels,
+        "credit": str(form.get("credit") or ""),
+        "territory": str(form.get("territory") or ""),
+        "restrictions": str(form.get("restrictions") or ""),
+        "ambiguity_note": str(form.get("ambiguity_note") or ""),
+        "term_status": "confirmed" if form.get("term_confirmed") else "needs_review",
+        "evidence_status": "confirmed" if form.get("evidence_confirmed") else "needs_review",
+    }
+    return payload, {**payload, "selected_channels": channels, "channels": ",".join(channels)}
+
+
+@app.post("/app/assets/new", response_class=HTMLResponse)
+async def asset_new_submit(request: Request):
     form = await request.form()
-    fields = {}
-    for item in PRODUCT["fields"]:
-        name = item["name"]
-        if item.get("type") == "file":
-            upload = form.get(name)
-            if upload and getattr(upload, "filename", ""):
-                fields[name] = {"filename": upload.filename, "size": 0}
-            else:
-                fields[name] = ""
-        else:
-            fields[name] = str(form.get(name, ""))
+    payload, values = _asset_payload_from_form(form)
+    if not payload["allowed_channels"]:
+        return _render(request, "asset_form.html", _asset_form_context(values, "至少选择一个授权渠道"), status_code=400)
     try:
-        data = execute(fields)
-        store.save("rights-ledger", data["status"], data["fields"], data["result"], data["id"])
+        asset_id = db.create_asset(payload)
     except DomainError as exc:
-        return TEMPLATES.TemplateResponse(request, "index.html", {
-            "values": fields, "records": store.list("rights-ledger", 6), "draft": None, "error": str(exc),
-        }, status_code=400)
-    return RedirectResponse(f"/app/records/{data['id']}", status_code=303)
+        return _render(request, "asset_form.html", _asset_form_context(values, str(exc)), status_code=400)
+    return RedirectResponse(f"/app/assets/{asset_id}?saved=1", status_code=303)
 
 
-@app.get("/app/records", response_class=HTMLResponse)
-def record_list(request: Request):
-    return TEMPLATES.TemplateResponse(request, "list.html", {"records": store.list("rights-ledger", 40)})
-
-
-@app.get("/app/records/{record_id}.md", response_class=PlainTextResponse)
-def export_md(record_id: str):
-    rec = store.get(record_id)
-    if rec is None:
-        return PlainTextResponse("记录不存在", status_code=404)
-    return PlainTextResponse(_markdown(rec), media_type="text/markdown; charset=utf-8",
-                             headers={"Content-Disposition": f'attachment; filename="{record_id}.md"'})
-
-
-@app.get("/app/records/{record_id}.csv", response_class=PlainTextResponse)
-def export_csv(record_id: str):
-    rec = store.get(record_id)
-    if rec is None:
-        return PlainTextResponse("记录不存在", status_code=404)
-    content = rec["result"].get("artifact", {}).get("content", "")
-    if not content:
-        rows = [{"label": m["label"], "value": m["value"]} for m in rec["result"].get("metrics", [])]
-        out = io.StringIO()
-        w = csv.DictWriter(out, fieldnames=["label", "value"])
-        w.writeheader()
-        w.writerows(rows)
-        content = out.getvalue()
-    return PlainTextResponse(content, media_type="text/csv; charset=utf-8",
-                             headers={"Content-Disposition": f'attachment; filename="{record_id}.csv"'})
-
-
-@app.get("/app/records/{record_id}", response_class=HTMLResponse)
-def record_detail(request: Request, record_id: str):
-    rec = store.get(record_id)
-    if rec is None:
-        return PlainTextResponse("记录不存在", status_code=404)
-    return TEMPLATES.TemplateResponse(request, "record.html", {"rec": rec})
-
-
-def _markdown(rec: dict[str, Any]) -> str:
-    lines = [f"# {rec['result']['title']}", "", rec["result"]["summary"], ""]
-    for m in rec["result"].get("metrics", []):
-        lines.append(f"- **{m['label']}**：{m['value']}")
-    for section in rec["result"].get("sections", []):
-        lines += ["", f"## {section['heading']}"]
-        if section.get("type") == "table":
-            lines.append("| " + " | ".join(section["columns"]) + " |")
-            lines.append("| " + " | ".join("---" for _ in section["columns"]) + " |")
-            for row in section["rows"]:
-                lines.append("| " + " | ".join(str(v) for v in row) + " |")
-        elif section.get("type") == "list":
-            for item in section.get("items", []):
-                lines.append(f"- {item}")
-        else:
-            lines.append(section.get("text", ""))
-    return "\n".join(lines) + "\n"
-
-
-@app.get("/app/assistant")
-def assistant_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "text": "", "proposal": None, "draft_id": "", "error": ""})
-
-
-@app.post("/app/assistant")
-def assistant_run(request: Request, text: str = Form("")):
-    ai = settings_store.ai_view()
+@app.get("/app/assets/{asset_id}", response_class=HTMLResponse)
+def asset_page(request: Request, asset_id: str, saved: int = 0):
     try:
-        draft = _save_draft(text)
-    except SettingsError as exc:
-        return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": str(exc)})
+        asset = service.asset_detail(asset_id)
+    except NotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return _render(request, "asset.html", {"asset": asset, "active": "assets", "saved": bool(saved)})
+
+
+def _int_or_zero(value: Any) -> int:
+    try:
+        return int(str(value))
+    except (TypeError, ValueError):
+        return 0
+
+
+@app.post("/app/assets/{asset_id}/rights", response_class=HTMLResponse)
+async def asset_rights_save(request: Request, asset_id: str):
+    form = await request.form()
+    channels = [str(item) for item in form.getlist("channels")]
+    base_revision = _int_or_zero(form.get("base_revision"))
+    try:
+        db.update_term(
+            asset_id,
+            base_revision,
+            name=str(form.get("name") or ""),
+            kind=str(form.get("kind") or "图片"),
+            source_note=str(form.get("source_note") or ""),
+            expiry=str(form.get("expiry") or ""),
+            allowed_channels=channels,
+            credit=str(form.get("credit") or ""),
+            territory=str(form.get("territory") or ""),
+            restrictions=str(form.get("restrictions") or ""),
+            ambiguity_note=str(form.get("ambiguity_note") or ""),
+            status=str(form.get("status") or "needs_review"),
+            evidence_id=str(form.get("evidence_id") or ""),
+        )
+    except RevisionConflict as exc:
+        return _render(
+            request,
+            "conflict.html",
+            {
+                "title": "这条素材已被更新",
+                "message": str(exc),
+                "current_revision": exc.current_revision,
+                "back_url": f"/app/assets/{asset_id}",
+                "active": "assets",
+            },
+            status_code=409,
+        )
+    except NotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except DomainError as exc:
+        asset = service.asset_detail(asset_id)
+        return _render(request, "asset.html", {"asset": asset, "active": "assets", "error": str(exc)}, status_code=400)
+    return RedirectResponse(f"/app/assets/{asset_id}?saved=1", status_code=303)
+
+
+@app.get("/app/evidence/{evidence_id}", response_class=HTMLResponse)
+def evidence_page(request: Request, evidence_id: str):
+    try:
+        evidence = service.evidence_detail(evidence_id)
+    except NotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return _render(request, "evidence.html", {"evidence": evidence, "active": "assets"})
+
+
+@app.get("/app/evidence/{evidence_id}/download")
+def evidence_download(evidence_id: str):
+    try:
+        evidence = service.evidence_detail(evidence_id)
+    except NotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    filename = evidence.get("original_filename") or f"{evidence_id}.txt"
+    return Response(
+        evidence.get("full_text") or evidence.get("quote") or "",
+        media_type="text/plain; charset=utf-8",
+        headers=_attachment_headers(filename),
+    )
+
+
+@app.get("/app/plans/{plan_id}", response_class=HTMLResponse)
+def plan_page(request: Request, plan_id: str):
+    ctx = service.dashboard(plan_id)
+    if not ctx.get("plan"):
+        raise HTTPException(404, "发布计划不存在")
+    ctx["selected"] = {f"{item['asset_id']}|{item['channel']}" for item in ctx["items"]}
+    ctx["active"] = "workbench"
+    return _render(request, "plan_edit.html", ctx)
+
+
+@app.post("/app/plans/{plan_id}", response_class=HTMLResponse)
+async def plan_save(request: Request, plan_id: str):
+    form = await request.form()
+    selected = [str(item) for item in form.getlist("cell")]
+    cells: list[tuple[str, str]] = []
+    for value in selected:
+        if "|" in value:
+            asset_id, channel = value.split("|", 1)
+            cells.append((asset_id, channel))
+    try:
+        db.save_plan(
+            plan_id,
+            _int_or_zero(form.get("base_revision")),
+            str(form.get("name") or ""),
+            str(form.get("release_date") or ""),
+            str(form.get("owner") or ""),
+            str(form.get("notes") or ""),
+            cells,
+        )
+    except RevisionConflict as exc:
+        return _render(
+            request,
+            "conflict.html",
+            {
+                "title": "计划已更新",
+                "message": str(exc),
+                "current_revision": exc.current_revision,
+                "back_url": f"/app/plans/{plan_id}",
+                "active": "workbench",
+            },
+            status_code=409,
+        )
+    except NotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except DomainError as exc:
+        ctx = service.dashboard(plan_id)
+        ctx["selected"] = {f"{a}|{c}" for a, c in cells}
+        ctx["error"] = str(exc)
+        ctx["active"] = "workbench"
+        return _render(request, "plan_edit.html", ctx, status_code=400)
+    if form.get("then_check"):
+        check_id = db.create_check(plan_id)
+        return RedirectResponse(f"/app/checks/{check_id}", status_code=303)
+    return RedirectResponse("/app?saved_plan=1", status_code=303)
+
+
+@app.post("/app/plans/{plan_id}/check")
+def plan_check(plan_id: str):
+    try:
+        check_id = service.make_check(plan_id)
+    except NotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return RedirectResponse(f"/app/checks/{check_id}", status_code=303)
+
+
+@app.get("/app/checks", response_class=HTMLResponse)
+def checks_page(request: Request):
+    return _render(request, "checks.html", {"checks": service.checks(), "active": "checks"})
+
+
+def _check_context(check_id: str) -> dict[str, Any]:
+    try:
+        check = service.check_detail(check_id)
+    except NotFound as exc:
+        raise HTTPException(404, str(exc)) from exc
+    snapshot = check["snapshot"]
+    current = service.dashboard(snapshot["plan"]["id"])
+    return {
+        "check": check,
+        "snapshot": snapshot,
+        "rows": rows_by_asset(snapshot["assets"], snapshot["cells"]),
+        "exceptions": [cell for cell in snapshot["cells"] if cell.get("planned") and cell.get("status") != "ok"],
+        "evidence_count": sum(len(asset.get("evidence") or []) for asset in snapshot["assets"]),
+        "stale": bool(current.get("plan") and current["plan"]["revision"] != snapshot["plan"]["revision"]),
+        "current_plan": current.get("plan"),
+        "active": "checks",
+    }
+
+
+def _download(check_id: str, name: str, content: bytes, media_type: str, filename: str):
+    return Response(content, media_type=media_type, headers=_attachment_headers(filename))
+
+
+@app.get("/app/checks/{check_id}.csv")
+def check_csv_download(check_id: str):
+    _, files = service.export_files(check_id)
+    return _download(
+        check_id, "csv", files["release-check.csv"], "text/csv; charset=utf-8", f"{check_id}-release-check.csv"
+    )
+
+
+@app.get("/app/checks/{check_id}.md")
+def check_md_download(check_id: str):
+    _, files = service.export_files(check_id)
+    return _download(
+        check_id, "md", files["release-check.md"], "text/markdown; charset=utf-8", f"{check_id}-release-check.md"
+    )
+
+
+@app.get("/app/checks/{check_id}/evidence.csv")
+def check_evidence_download(check_id: str):
+    _, files = service.export_files(check_id)
+    return _download(
+        check_id, "evidence", files["evidence-index.csv"], "text/csv; charset=utf-8", f"{check_id}-evidence-index.csv"
+    )
+
+
+@app.get("/app/checks/{check_id}/assets.csv")
+def check_assets_download(check_id: str):
+    _, files = service.export_files(check_id)
+    return _download(
+        check_id, "assets", files["asset-register.csv"], "text/csv; charset=utf-8", f"{check_id}-asset-register.csv"
+    )
+
+
+@app.get("/app/checks/{check_id}.zip")
+def check_zip_download(check_id: str):
+    _, files = service.export_files(check_id)
+    return _download(
+        check_id, "zip", files["evidence-pack.zip"], "application/zip", f"rights-ledger-{check_id}-evidence.zip"
+    )
+
+
+@app.get("/app/checks/{check_id}", response_class=HTMLResponse)
+def check_page(request: Request, check_id: str):
+    return _render(request, "check_result.html", _check_context(check_id))
+
+
+def build_model_client(config: dict[str, str]) -> ModelClient:
+    return OpenAICompatibleClient(
+        config["base_url"], config["model"], config["api_key"], ROOT / "prompts" / "rights-ledger_extract.md"
+    )
+
+
+@app.get("/app/assistant", response_class=HTMLResponse)
+def assistant_page(request: Request):
+    return _render(
+        request,
+        "assistant.html",
+        {
+            "ai": settings_store.ai_view(),
+            "text": PRODUCT["sample_text"],
+            "proposal": None,
+            "draft_id": "",
+            "active": "assistant",
+        },
+    )
+
+
+@app.post("/app/assistant", response_class=HTMLResponse)
+def assistant_run(request: Request, text: str = Form("")):
+    config = settings_store.ai_config()
+    if config is None:
+        return _render(
+            request,
+            "assistant.html",
+            {
+                "ai": settings_store.ai_view(),
+                "text": text,
+                "proposal": None,
+                "draft_id": "",
+                "error": "还没有保存完整的模型配置。可以先手工新建素材，或去设置页接入自己的模型。",
+                "active": "assistant",
+            },
+        )
+    try:
+        draft = generate_draft(text, build_model_client(config), PRODUCT["ai_fields"], config["model"])
     except ModelError as exc:
-        return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": None, "draft_id": "", "error": exc.message})
-    return TEMPLATES.TemplateResponse(request, "assistant.html", {"p": PRODUCT, "ai": ai, "text": text, "proposal": draft, "draft_id": draft["draft_id"], "error": ""})
+        return _render(
+            request,
+            "assistant.html",
+            {
+                "ai": settings_store.ai_view(),
+                "text": text,
+                "proposal": None,
+                "draft_id": "",
+                "error": exc.message,
+                "active": "assistant",
+            },
+        )
+    except (ValueError, TypeError) as exc:
+        return _render(
+            request,
+            "assistant.html",
+            {
+                "ai": settings_store.ai_view(),
+                "text": text,
+                "proposal": None,
+                "draft_id": "",
+                "error": f"模型返回的字段无法校验：{exc}",
+                "active": "assistant",
+            },
+        )
+    draft["draft_id"] = db.save_draft(draft)
+    return _render(
+        request,
+        "assistant.html",
+        {
+            "ai": settings_store.ai_view(),
+            "text": text,
+            "proposal": draft,
+            "draft_id": draft["draft_id"],
+            "active": "assistant",
+        },
+    )
+
+
+@app.get("/app/assistant/apply/{draft_id}")
+def assistant_apply(draft_id: str):
+    if db.get_draft(draft_id) is None:
+        raise HTTPException(404, "AI 草稿不存在")
+    return RedirectResponse(f"/app/assets/new?draft={draft_id}", status_code=303)
 
 
 @app.get("/app/me", response_class=HTMLResponse)
-def me(request: Request):
-    return TEMPLATES.TemplateResponse(request, "me.html", {"settings": load_settings()})
+def me_page(request: Request):
+    return _render(request, "me.html", {"settings": settings_store.read(), "active": "me"})
 
 
-@app.get("/app/settings")
-def settings_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "settings.html", {"p": PRODUCT, "settings": load_settings(), "ai": settings_store.ai_view()})
+@app.get("/app/settings", response_class=HTMLResponse)
+def settings_page(request: Request, saved: int = 0):
+    return _render(
+        request,
+        "settings.html",
+        {"settings": settings_store.read(), "ai": settings_store.ai_view(), "saved": bool(saved), "active": "settings"},
+    )
 
 
 @app.post("/app/settings")
-def save_profile(display_name: str = Form("本机用户"), unit: str = Form("件")):
-    save_settings(display_name, unit)
-    return RedirectResponse("/app/settings", status_code=303)
+def settings_save(display_name: str = Form("本机用户"), unit: str = Form("渠道")):
+    settings_store.save_profile(display_name, unit)
+    return RedirectResponse("/app/settings?saved=1", status_code=303)
 
 
-@app.get("/app/settings/ai")
+@app.get("/app/settings/ai", response_class=HTMLResponse)
 def ai_settings_page(request: Request, saved: int = 0):
-    return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "", "saved": bool(saved)})
+    return _render(
+        request, "settings_ai.html", {"ai": settings_store.ai_view(), "saved": bool(saved), "active": "settings"}
+    )
 
 
-@app.post("/app/settings/ai")
-def save_ai(base_url: str = Form(""), model: str = Form(""), api_key: str = Form("")):
+@app.post("/app/settings/ai", response_class=HTMLResponse)
+def ai_settings_save(request: Request, base_url: str = Form(""), model: str = Form(""), api_key: str = Form("")):
     settings_store.save_ai(base_url, model, api_key)
     return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
 
 
-@app.post("/app/settings/ai/test")
-def test_ai(request: Request):
+@app.post("/app/settings/ai/test", response_class=HTMLResponse)
+def ai_settings_test(request: Request):
     config = settings_store.ai_config()
     if config is None:
-        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": "先保存 Base URL、模型名和 Key，再测试", "saved": False})
+        return _render(
+            request,
+            "settings_ai.html",
+            {
+                "ai": settings_store.ai_view(),
+                "error": "先保存 Base URL、模型名和 Key，再测试",
+                "saved": False,
+                "active": "settings",
+            },
+        )
     try:
         build_model_client(config).test_connection()
     except (ModelError, SettingsError) as exc:
         message = exc.message if isinstance(exc, ModelError) else str(exc)
         settings_store.mark_test(False, message)
-        return TEMPLATES.TemplateResponse(request, "settings_ai.html", {"p": PRODUCT, "ai": settings_store.ai_view(), "error": message, "saved": False})
+        return _render(
+            request,
+            "settings_ai.html",
+            {
+                "ai": settings_store.ai_view(),
+                "error": message,
+                "saved": False,
+                "active": "settings",
+            },
+        )
     settings_store.mark_test(True)
     return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
 
 
 @app.post("/app/settings/ai/delete-key")
-def delete_ai_key():
+def ai_settings_delete():
     settings_store.delete_key()
     return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
 
 
+@app.post("/app/settings/ai/clear")
+def ai_settings_clear():
+    settings_store.delete_key()
+    return RedirectResponse("/app/settings/ai?saved=1", status_code=303)
+
+
+@app.get("/app/legacy", response_class=HTMLResponse)
+def legacy_page(request: Request):
+    return _render(request, "legacy.html", {"records": db.legacy_records(), "active": "legacy"})
+
+
+@app.get("/app/records")
+def legacy_redirect():
+    return RedirectResponse("/app/legacy", status_code=307)
+
+
 @app.get("/help", response_class=HTMLResponse)
 def help_page(request: Request):
-    return TEMPLATES.TemplateResponse(request, "help.html", {})
+    return _render(request, "help.html", {"active": "help"})

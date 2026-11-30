@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ evidence.title }} · 授权证据{% endblock %}
+{% block body %}
+<section class="page-head narrow-head">
+  <div>
+    <div class="crumbs"><a href="/app/assets/{{ evidence.asset_id }}">{{ evidence.asset_name }}</a><span>/</span><span>授权证据</span></div>
+    <h1>{{ evidence.title }}</h1>
+    <p class="page-deck">{{ evidence.asset_name }} · 文件版本 {{ evidence.document_version }} · 第 {{ evidence.page }} 页</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn quiet" href="/app/assets/{{ evidence.asset_id }}">回素材档案</a>
+    <a class="btn primary" href="/app/evidence/{{ evidence.id }}/download">下载原件</a>
+  </div>
+</section>
+
+<section class="evidence-layout">
+  <article class="doc-sheet">
+    <div class="doc-ribbon">{{ evidence.page }}<small>页</small></div>
+    <header class="doc-head">
+      <span class="eyebrow">ORIGINAL EXCERPT</span>
+      <h2>{{ evidence.title }}</h2>
+      <p>{{ evidence.document_version }} · {{ evidence.captured_at[:16].replace('T', ' ') }}</p>
+    </header>
+    <blockquote class="quote">{{ evidence.quote }}</blockquote>
+    <div class="doc-divider"><span>原文</span></div>
+    <pre class="doc-text">{{ evidence.full_text }}</pre>
+  </article>
+
+  <aside class="evidence-side">
+    <section class="panel">
+      <span class="eyebrow">VERIFY</span>
+      <h2>这份证据怎么核</h2>
+      <dl class="fact-list">
+        <div><dt>素材</dt><dd><a href="/app/assets/{{ evidence.asset_id }}">{{ evidence.asset_name }}</a></dd></div>
+        <div><dt>文件</dt><dd>{{ evidence.original_filename }}</dd></div>
+        <div><dt>版本</dt><dd>{{ evidence.document_version or '未记版本' }}</dd></div>
+        <div><dt>页码</dt><dd>第 {{ evidence.page or '—' }} 页</dd></div>
+        <div><dt>状态</dt><dd>{% if evidence.status == 'confirmed' %}已核对{% else %}待核实{% endif %}</dd></div>
+        <div><dt>入库时间</dt><dd>{{ evidence.captured_at or '—' }}</dd></div>
+      </dl>
+    </section>
+    <section class="panel">
+      <span class="eyebrow">FINGERPRINT</span>
+      <h2>原文指纹</h2>
+      <code class="hash">{{ evidence.sha256 }}</code>
+      <p class="fine">导出证据包时，原文和 SHA-256 会一起写入 manifest；审片人可按这个摘要复核同一份文件。</p>
+    </section>
+    <section class="panel accent-panel">
+      <span class="eyebrow">SOURCE OF TRUTH</span>
+      <p>核验结论只引用这里已确认的期限、渠道和署名；当事人改了条款，应新增版本，不要覆盖旧证据。</p>
+    </section>
+  </aside>
+</section>
+{% endblock %}

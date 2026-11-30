@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-label="山海标题字缩略图">
+  <rect width="320" height="220" fill="#f5e8d3"/>
+  <rect x="18" y="18" width="284" height="184" fill="#fbf5e9" stroke="#7c1f2f" stroke-width="1"/>
+  <path d="M18 58h284" stroke="#7c1f2f" stroke-width="3"/>
+  <path d="M42 44h96" stroke="#b28647" stroke-width="6"/>
+  <text x="39" y="150" fill="#2b1b18" font-family="Georgia, 'Noto Serif SC', serif" font-size="78" letter-spacing="2">山海</text>
+  <text x="44" y="176" fill="#7c1f2f" font-family="Georgia, serif" font-size="11" letter-spacing="5">SHANHAI / TYPE</text>
+  <text x="230" y="128" fill="#7c1f2f" font-family="Georgia, serif" font-size="36">A</text>
+  <text x="236" y="160" fill="#315b49" font-family="Georgia, serif" font-size="36">字</text>
+</svg>

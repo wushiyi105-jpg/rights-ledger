@@ -1,8 +1,30 @@
 {% extends "base.html" %}
-{% block title %}个人主页 · {{ p.name }}{% endblock %}
+{% block title %}本机身份 · Rights Ledger{% endblock %}
 {% block body %}
-<main class="shell narrow">
-  <section class="hero small"><span class="rule">个人主页</span><h1>{{ settings.display_name }}</h1><p class="deck">本机身份。只有自己能打开这份记录与设置。</p></section>
-  <section class="pad"><label class="kv"><b>身份</b><span>{{ settings.display_name }}</span></label><label class="kv"><b>默认单位</b><span>{{ settings.unit }}</span></label><a class="btn ghost" href="/app/settings">编辑设置</a></section>
-</main>
+<section class="page-head">
+  <div>
+    <div class="crumbs"><a href="/app">本次计划</a><span>/</span><span>本机身份</span></div>
+    <h1>{{ settings.display_name or '本机用户' }}</h1>
+    <p class="page-deck">单机版没有账号体系；这份身份只用于导出和页面署名。</p>
+  </div>
+  <div class="head-actions"><a class="btn quiet" href="/app/settings">去设置</a></div>
+</section>
+<div class="settings-grid">
+  <section class="panel">
+    <span class="eyebrow">LOCAL OPERATOR</span>
+    <h2>{{ settings.display_name or '未命名' }}</h2>
+    <dl class="fact-list">
+      <div><dt>默认单位</dt><dd>{{ settings.unit }}</dd></div>
+      <div><dt>模式</dt><dd>本机单机</dd></div>
+      <div><dt>账号</dt><dd>无登录，依赖操作系统账户</dd></div>
+    </dl>
+    <a class="btn quiet" href="/app/settings">修改显示名</a>
+  </section>
+  <section class="panel">
+    <span class="eyebrow">AUTHOR</span>
+    <h2>产品作者</h2>
+    <p>小米 · GitHub <a href="https://github.com/wushiyi105-jpg">@wushiyi105-jpg</a></p>
+    <p class="fine">作者信息也出现在 README、LICENSE 和页脚；不影响本地数据归属。</p>
+  </section>
+</div>
 {% endblock %}

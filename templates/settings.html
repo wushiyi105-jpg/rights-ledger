@@ -1,24 +1,40 @@
 {% extends "base.html" %}
-{% block title %}设置 · {{ p.name }}{% endblock %}
+{% block title %}设置 · Rights Ledger{% endblock %}
 {% block body %}
-<section class="pagehead">
-  <p class="eyebrow">本机设置</p>
-  <h1>先确认称呼和单位。</h1>
-  <p class="lede">这些设置只保存在本机 data/settings.json；模型 Key 单独加密，不写进这个文件的可读字段。</p>
+<section class="page-head">
+  <div>
+    <div class="crumbs"><a href="/app">本次计划</a><span>/</span><span>设置</span></div>
+    <h1>设置</h1>
+    <p class="page-deck">本机单机模式：档案、证据和设置都留在当前电脑；没有多用户账户。</p>
+  </div>
+  <div class="head-actions"><a class="btn quiet" href="/app/me">个人页</a></div>
 </section>
-<section class="grid two">
-  <article class="card">
-    <h2>工作资料</h2>
+
+{% if saved %}<div class="notice" role="status">设置已保存。</div>{% endif %}
+<div class="settings-grid">
+  <section class="panel">
+    <div class="panel-head"><div><span class="eyebrow">PROFILE</span><h2>本机身份</h2></div></div>
     <form method="post" action="/app/settings">
-      <label>显示名<input name="display_name" value="{{ settings.display_name }}"></label>
-      <label>默认单位<input name="unit" value="{{ settings.unit }}"></label>
-      <div class="actionline"><button class="btn" type="submit">保存</button></div>
+      <label class="field"><span>显示名</span><input name="display_name" value="{{ settings.display_name }}" maxlength="40"></label>
+      <label class="field"><span>默认单位</span><input name="unit" value="{{ settings.unit }}" maxlength="20"></label>
+      <button class="btn primary" type="submit">保存身份</button>
     </form>
-  </article>
-  <article class="card">
-    <div class="cardhead"><h2>模型连接</h2><a class="textlink" href="/app/settings/ai">打开模型设置</a></div>
-    <p class="muted">{% if ai.configured %}已配置 {{ ai.model }}{% if ai.verified %}，已验证{% endif %}。{% else %}尚未配置完整。{% endif %}</p>
-    <p class="muted">Key 以 Fernet 密文保存，页面只显示末四位。</p>
-  </article>
-</section>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><span class="eyebrow">MODEL</span><h2>AI 模型接入</h2></div></div>
+    <p>{{ '已保存配置' if ai.configured else '尚未保存完整配置' }} · {{ ai.key_mask }} · {{ '已验证' if ai.verified else '未验证' }}</p>
+    <p class="fine">模型只用于从授权原文提取字段候选；不会直接保存、发布或改变权利条件。</p>
+    <a class="btn quiet" href="/app/settings/ai">管理模型接入</a>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><span class="eyebrow">DATA</span><h2>数据放在哪</h2></div></div>
+    <dl class="fact-list">
+      <div><dt>数据库</dt><dd><code>data/rights-ledger.db</code></dd></div>
+      <div><dt>设置</dt><dd><code>data/settings.json</code></dd></div>
+      <div><dt>证据原文</dt><dd><code>evidence/</code> 与数据库副本</dd></div>
+    </dl>
+    <p class="fine">删除数据库前请先导出证据包；本机没有登录，访问控制依靠操作系统账户。</p>
+    <a class="btn quiet" href="/app/legacy">查看旧版记录</a>
+  </section>
+</div>
 {% endblock %}

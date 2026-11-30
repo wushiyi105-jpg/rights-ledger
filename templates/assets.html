@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}素材档案 · Rights Ledger{% endblock %}
+{% block body %}
+<section class="page-head">
+  <div>
+    <div class="crumbs"><a href="/app">本次计划</a><span>/</span><span>素材档案</span></div>
+    <h1>素材档案</h1>
+    <p class="page-deck">每一件素材都带来源、授权期限、渠道和署名；先从原件建立档案，再把它们排进发布计划。</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn primary" href="/app/assets/new">登记新素材</a>
+  </div>
+</section>
+
+{% if assets %}
+<section class="asset-grid" aria-label="素材列表">
+  {% for asset in assets %}
+  <a class="asset-card" href="/app/assets/{{ asset.id }}">
+    <img src="/static/{{ asset.thumb }}" alt="{{ asset.name }} 缩略图" width="320" height="220">
+    <div class="asset-card-body">
+      <div class="asset-card-top">
+        <span class="asset-id">{{ asset.id }}</span>
+        {% if asset.term and asset.term.status == 'confirmed' and asset.evidence_count %}
+        <span class="status-pill good">权利已确认</span>
+        {% elif asset.term and asset.term.evidence_id %}
+        <span class="status-pill warn">待核实</span>
+        {% else %}
+        <span class="status-pill bad">缺证据</span>
+        {% endif %}
+      </div>
+      <h2>{{ asset.name }}</h2>
+      <p>{{ asset.kind }} · {{ asset.source_note }}</p>
+      <dl class="asset-facts">
+        <div><dt>截止</dt><dd>{{ asset.term.expiry if asset.term and asset.term.expiry else (asset.term and asset.term.license_start and '未写截止' or '缺条件') }}</dd></div>
+        <div><dt>证据</dt><dd>{{ asset.evidence_count }} 份</dd></div>
+      </dl>
+    </div>
+  </a>
+  {% endfor %}
+</section>
+{% else %}
+<section class="empty-page">
+  <h1>还没有素材</h1>
+  <p>从一张图、一段视频或一份授权书开始。</p>
+  <a class="btn primary" href="/app/assets/new">登记第一件素材</a>
+</section>
+{% endif %}
+{% endblock %}

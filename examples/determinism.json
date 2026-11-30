@@ -1,0 +1,31 @@
+{
+  "check_id": "chk-mist-v4",
+  "files": [
+    {
+      "name": "asset-register.csv",
+      "sha256": "c225b6b3cd8501e1db118c50cc4373c439229e1138cc52d003ed63dfd66b247b",
+      "bytes": 1535
+    },
+    {
+      "name": "evidence-index.csv",
+      "sha256": "79fcfec2db8d654a90b6a28d612cf68aaa959b2704f95a92c31bd65f51ffe822",
+      "bytes": 1516
+    },
+    {
+      "name": "evidence-pack.zip",
+      "sha256": "db760a9100572accbf51310fd864841a9c2bd01109d32bea933d4f3b2b47e0be",
+      "bytes": 8593
+    },
+    {
+      "name": "release-check.csv",
+      "sha256": "29794cc144b936f8d9bb9c4fa04513e28c70b51e979b8dec37c6599b09671bf4",
+      "bytes": 4936
+    },
+    {
+      "name": "release-check.md",
+      "sha256": "d189429a25f4c9f7ed504724e6dc2bf31b8fb2a79d1b03c439461c406e9306cd",
+      "bytes": 2649
+    }
+  ],
+  "generated_from": "release-check snapshot; no wall-clock timestamp"
+}

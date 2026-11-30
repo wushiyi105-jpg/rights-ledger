@@ -1,0 +1,53 @@
+{% macro matrix(rows, compact=False) %}
+<div class="matrix-wrap">
+  <table class="matrix{% if compact %} compact{% endif %}" aria-label="素材与发布渠道的权利矩阵">
+    <thead>
+      <tr>
+        <th class="asset-head" scope="col">素材 / 权利状态</th>
+        {% for channel in channels %}
+        <th class="channel-head" scope="col">
+          <span>{{ channel.label }}</span>
+          {% if not compact %}<small>{{ channel.hint }}</small>{% endif %}
+        </th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <th class="asset-cell" scope="row">
+          <a href="/app/assets/{{ row.asset.id }}" class="asset-link">
+            <img class="thumb" src="/static/{{ row.asset.thumb }}" alt="{{ row.asset.name }} 缩略图" width="46" height="34">
+            <span class="asset-text">
+              <b>{{ row.asset.name }}</b>
+              <small>{{ row.asset.id }} · {{ row.asset.kind }}</small>
+            </span>
+          </a>
+        </th>
+        {% for cell in row.cells %}
+        <td class="mx-cell {{ cell.tone }}{% if not cell.planned %} is-off{% endif %}">
+          {% if cell.planned %}
+          <a class="cell-link" href="{% if cell.evidence_id %}/app/evidence/{{ cell.evidence_id }}{% else %}/app/assets/{{ cell.asset_id }}{% endif %}"
+             title="{{ cell.asset_name }} / {{ cell.channel_label }}：{{ cell.reason }}{% if cell.placement %} · {{ cell.placement }}{% endif %}"
+             aria-label="{{ cell.asset_name }} {{ cell.channel_label }} {{ cell.status_label }}：{{ cell.reason }}">
+            <span class="cell-symbol" aria-hidden="true">{{ cell.status_symbol }}</span>
+            <span class="cell-word">{{ cell.status_label }}</span>
+          </a>
+          {% else %}
+          <span class="cell-empty" aria-label="{{ cell.asset_name }} {{ cell.channel_label }} 未排">&mdash;</span>
+          {% endif %}
+        </td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="matrix-legend" aria-label="状态图例">
+  <span><i class="dot good"></i>符合已录条件</span>
+  <span><i class="dot bad"></i>超出</span>
+  <span><i class="dot warn"></i>待核实</span>
+  <span><i class="dot muted"></i>未排</span>
+  <span class="legend-note">点计划内的格子回到授权证据</span>
+</div>
+{% endmacro %}

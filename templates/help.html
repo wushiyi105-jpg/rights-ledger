@@ -1,13 +1,44 @@
 {% extends "base.html" %}
-{% block title %}帮助 · {{ p.name }}{% endblock %}
+{% block title %}帮助 · Rights Ledger{% endblock %}
 {% block body %}
-<main class="shell narrow">
-  <section class="hero small"><span class="rule">帮助</span><h1>怎么开始，失败了怎么找回</h1></section>
-  <section class="pad prose">
-    <h3>三步</h3><ol><li>在工作台点「填入样例」，先看一遍结果。</li><li>换成自己的真实单据；错误会指出哪一列、哪一行。</li><li>打开记录页导出 CSV 或 Markdown，带走差异单。</li></ol>
-    <h3>数据在哪</h3><p>默认在 <code>data/{{ p.repo }}.db</code>；可用环境变量改路径。导出的文件由记录页生成，不额外复制隐私字段。</p>
-    <h3>模型没接入</h3><p>AI 助手会退回本地规则建议；所有结果都能在手工表单里改完再保存。模型 Key 由使用者自己配置。</p>
-    <h3>支持</h3><p>在 GitHub 仓开 Issue，附上记录 ID 和复现输入；不要贴 Key 或隐私原文。</p>
+<section class="page-head narrow-head">
+  <div>
+    <div class="crumbs"><a href="/app">本次计划</a><span>/</span><span>帮助</span></div>
+    <h1>怎么用 Rights Ledger</h1>
+    <p class="page-deck">它是发布前的权利档案夹，不是法律意见，也不替你判断“应该可以”。</p>
+  </div>
+</section>
+<div class="help-grid">
+  <section class="panel">
+    <span class="eyebrow">01 / ARCHIVE</span>
+    <h2>先登记素材和原件</h2>
+    <p>在「素材档案」新建素材：写来源和作者，选择档案缩略图，粘贴授权原文或至少摘录决定渠道、期限、署名的原句。没有证据也可以先建档，但会标成缺证据。</p>
   </section>
-</main>
+  <section class="panel">
+    <span class="eyebrow">02 / TERMS</span>
+    <h2>把已确认的条件写清楚</h2>
+    <p>截止日、允许渠道、署名、地域、限制逐项登记。只把原文件明确写出的内容标成「已确认」；范围模糊写进「模糊条款说明」，不要自己解释。</p>
+  </section>
+  <section class="panel">
+    <span class="eyebrow">03 / MATRIX</span>
+    <h2>按本次发布逐格核验</h2>
+    <p>编辑计划，勾选这次真正要用的素材和渠道。每格结论只看已确认条件和证据：符合、超出、待核实。待核实不等于可用。</p>
+  </section>
+  <section class="panel">
+    <span class="eyebrow">04 / EXPORT</span>
+    <h2>导出可复核的证据包</h2>
+    <p>核验单可下载 CSV、Markdown、素材登记表、证据索引和 ZIP。ZIP 含 24 格结论、素材表、证据索引、每份原文和 SHA-256 清单。</p>
+  </section>
+  <section class="panel">
+    <span class="eyebrow">05 / AI</span>
+    <h2>AI 只填草稿</h2>
+    <p>接入 OpenAI 兼容模型后，可把授权原文提取成字段候选和页码引用。所有候选标「待确认」，必须人工核对后保存。没有 Key 时手工表单照常可用。</p>
+  </section>
+  <section class="panel accent-panel">
+    <span class="eyebrow">BOUNDARY</span>
+    <h2>它不做什么</h2>
+    <p>不做法律判断，不自动认定“合理使用”，不替代律师审阅。真实发布前，仍应由对授权文件负责的人复核原件。</p>
+    <p id="project-author" class="fine">作者：小米 · GitHub @wushiyi105-jpg · 17612850106</p>
+  </section>
+</div>
 {% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}档案已被别人改过 · Rights Ledger{% endblock %}
+{% block body %}
+<section class="empty-page conflict-page">
+  <span class="eyebrow">409 / REVISION CONFLICT</span>
+  <h1>这份档案刚被改过</h1>
+  <p>{{ message or '你打开的页面不是最新版本。为避免覆盖新条件，这次提交没有保存。' }}</p>
+  <dl class="fact-list narrow-facts">
+    <div><dt>你提交的版本</dt><dd>r{{ base_revision }}</dd></div>
+    <div><dt>当前版本</dt><dd>r{{ current_revision }}</dd></div>
+  </dl>
+  <div class="empty-actions">
+    <a class="btn primary" href="{{ back_url or '/app' }}">打开最新版本</a>
+    <a class="btn quiet" href="/app/checks">看核验记录</a>
+  </div>
+</section>
+{% endblock %}

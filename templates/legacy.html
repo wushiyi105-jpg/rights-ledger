@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}旧版记录 · Rights Ledger{% endblock %}
+{% block body %}
+<section class="page-head">
+  <div>
+    <div class="crumbs"><a href="/app">本次计划</a><span>/</span><span>旧版记录</span></div>
+    <h1>旧版记录</h1>
+    <p class="page-deck">v0.1.1 的通用记录仍保留在数据库里，不会自动迁移成素材或证据。需要时人工核对后再重新登记。</p>
+  </div>
+  <div class="head-actions"><a class="btn quiet" href="/app/settings">回设置</a></div>
+</section>
+{% if records %}
+<section class="panel">
+  <div class="table-scroll">
+    <table class="rule-table">
+      <thead><tr><th>ID</th><th>类型</th><th>状态</th><th>创建时间</th></tr></thead>
+      <tbody>{% for record in records %}<tr><td><code>{{ record.id }}</code></td><td>{{ record.kind }}</td><td>{{ record.status }}</td><td>{{ record.created_at }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</section>
+{% else %}
+<section class="empty-page"><h1>没有旧版记录</h1><p>当前数据库里只有新版素材档案。</p></section>
+{% endif %}
+{% endblock %}

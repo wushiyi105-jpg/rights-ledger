@@ -1,65 +1,56 @@
 {% extends "base.html" %}
-{% block title %}AI 助手 · {{ p.name }}{% endblock %}
+{% block title %}AI 助手 · Rights Ledger{% endblock %}
 {% block body %}
-<section class="pagehead">
-  <p class="eyebrow">AI 助手 · 只填字段，不代替提交</p>
-  <h1>让 AI 先整理，再核对提交。</h1>
-  <p class="lede">模型只从你给的原文里提字段；每条都标“待确认”，保存仍走原来的校验。没有配置模型时不会用本地规则假装 AI。</p>
-</section>
-
-<section class="grid two">
-  <article class="card">
-    <div class="cardhead"><h2>模型状态</h2><a class="textlink" href="/app/settings/ai">模型设置</a></div>
-    {% if ai.configured %}
-      <p class="status ok">已配置 · {{ ai.model }}{% if ai.verified %} · 已验证{% else %} · 待验证{% endif %}</p>
-      <p class="muted">Key：{{ ai.key_mask }}；保存不触发请求。</p>
-    {% else %}
-      <p class="status warn">尚未保存完整的 Base URL、模型名和 Key</p>
-      <p class="muted">先到模型设置保存并测试连接；也可以手动填写。</p>
-    {% endif %}
-    {% if error %}<p class="notice error">{{ error }}</p>{% endif %}
-  </article>
-
-  <article class="card">
-    <div class="cardhead"><h2>粘贴原文</h2><button class="btn ghost" type="button" id="fill-ai-sample">填入样例</button></div>
-    <form method="post" action="/app/assistant">
-      <label>原文
-        <textarea name="text" rows="9" placeholder="把订单、清单、备注或邮件原文粘在这里">{{ text }}</textarea>
-      </label>
-      <input type="hidden" name="sample" value="" id="ai-sample-value">
-      <div class="actionline">
-        <button class="btn" type="submit">提取字段</button>
-        <button class="btn ghost" type="button" id="fill-ai-blank">手动填写</button>
-      </div>
-    </form>
-  </article>
-</section>
-
-{% if proposal %}
-<section class="card">
-  <div class="cardhead"><h2>候选字段</h2><span class="pill warn">{{ proposal.summary }}</span></div>
-  <p class="muted">全部候选都需你核对；可直接回填后修改。模型不会自动保存。</p>
-  <div class="tablewrap"><table>
-    <thead><tr><th>字段</th><th>候选值</th><th>状态</th><th>来源</th></tr></thead>
-    <tbody>
-    {% for item in proposal.field_proposals %}
-      <tr><td>{{ item.label }}<br><span class="muted">{{ item.field }}</span></td><td><pre class="inline">{{ item.value }}</pre></td><td><span class="pill warn">{{ item.status }}</span></td><td>{{ item.source }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table></div>
-  {% if proposal.missing %}<div class="notice warn"><b>待确认</b><ul>{% for item in proposal.missing %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
-  <div class="actionline">
-    <a class="btn" href="/app?draft={{ draft_id }}">回填到表单核对</a>
-    <a class="btn ghost" href="/app">手动填写</a>
+<section class="page-head">
+  <div>
+    <div class="crumbs"><a href="/app">本次计划</a><span>/</span><span>AI 助手</span></div>
+    <h1>从授权原文填草稿</h1>
+    <p class="page-deck">模型只提出字段候选和页码引用；渠道、期限和最终保存仍由你核对。没有配置模型时，手工表单照常可用。</p>
   </div>
+  <div class="head-actions"><a class="btn quiet" href="/app/assets/new">手工登记素材</a></div>
 </section>
-{% endif %}
-<script>
-const AI_SAMPLE = {{ p.sample | tojson }};
-document.getElementById('fill-ai-sample')?.addEventListener('click', () => {
-  const text = Object.entries(AI_SAMPLE).map(([k, v]) => `${k}: ${v}`).join('\n\n');
-  document.querySelector('textarea[name="text"]').value = text;
-});
-document.getElementById('fill-ai-blank')?.addEventListener('click', () => { location.href = '/app'; });
-</script>
+
+{% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+
+<div class="assistant-grid">
+  <section class="panel assistant-input">
+    <div class="panel-head"><div><span class="eyebrow">SOURCE TEXT</span><h2>粘贴授权文件</h2></div><span class="panel-note">只发给你自己的模型</span></div>
+    <form method="post" action="/app/assistant">
+      <label class="field"><span>原文</span><textarea name="text" rows="16" placeholder="把授权书、邮件或合同里与渠道、期限、署名有关的段落贴进来">{{ text }}</textarea></label>
+      <button class="btn primary" type="submit">提取候选字段</button>
+      <p class="fine">提交后会把这段文字发送到设置页保存的 Base URL；Key 只在服务端内存中使用，不写进页面。</p>
+    </form>
+  </section>
+
+  <aside class="side-stack">
+    <section class="panel">
+      <span class="eyebrow">MODEL STATUS</span>
+      <h2>{{ '已配置' if ai.configured else '未配置' }}</h2>
+      <dl class="fact-list">
+        <div><dt>Base URL</dt><dd>{{ ai.base_url or '—' }}</dd></div>
+        <div><dt>模型</dt><dd>{{ ai.model or '—' }}</dd></div>
+        <div><dt>Key</dt><dd>{{ ai.key_mask }}</dd></div>
+        <div><dt>连接测试</dt><dd>{{ '已验证' if ai.verified else ('未验证' if ai.has_key else '未保存') }}</dd></div>
+      </dl>
+      <a class="btn quiet full" href="/app/settings/ai">{{ '更换模型' if ai.configured else '去接入模型' }}</a>
+    </section>
+
+    {% if proposal %}
+    <section class="panel proposal-panel">
+      <span class="eyebrow">DRAFT CANDIDATES</span>
+      <h2>{{ proposal.summary }}</h2>
+      <div class="proposal-list">
+        {% for item in proposal.field_proposals %}
+        <div class="proposal"><b>{{ item.label }}</b><span>{{ item.value }}</span><small>{{ item.source }}</small><em>{{ item.status }}</em></div>
+        {% endfor %}
+      </div>
+      {% if proposal.missing %}
+      <div class="missing"><b>仍缺</b>{% for item in proposal.missing %}<span>{{ item }}</span>{% endfor %}</div>
+      {% endif %}
+      <a class="btn accent full" href="/app/assistant/apply/{{ draft_id }}">把候选填进新建素材表单</a>
+      <p class="fine">填入后条款默认待核实；请对照原件逐项确认，再保存正式档案。</p>
+    </section>
+    {% endif %}
+  </aside>
+</div>
 {% endblock %}

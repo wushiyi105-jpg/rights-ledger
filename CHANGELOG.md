@@ -1,5 +1,20 @@
 # 变更记录
 
+## 0.1.2 · 2026-11-30
+
+- 产品重做：从「粘贴 CSV + 一次校验」改为发布权利档案夹，主流程固定为素材档案 → 授权证据 → 期限/渠道/署名条件 → 本次发布计划矩阵 → 逐格核验 → 证据包。
+- 新增七张业务表：`assets`、`rights_evidence`、`rights_terms`、`release_plans`、`plan_items`、`release_checks`、`assistant_drafts`；旧 `records` 表保留，旧库自动迁移并保留已有记录。
+- 新增 `6 素材 × 4 渠道` 矩阵，结论为 `符合已录条件 / 超出 / 待核实 / 未排`；发布日当天仍在授权期内视为有效，渠道和证据缺失分别给出原因。
+- 新增六件虚构素材、五份可引用授权原文、一个冬季发布计划和 15 个计划格；样例结果固定为 10 符合 / 2 超出 / 3 待核实 / 9 未排。
+- 新增核验快照与 revision 409：计划被编辑后旧核验单标旧版；旧页面提交返回冲突页，不静默覆盖。
+- 新增确定性导出：`release-check.csv`、`release-check.md`、`asset-register.csv`、`evidence-index.csv`、`evidence-pack.zip`（含 `manifest.json` 和每份证据原文）； ZIP 固定时间，同一快照两次导出字节一致。
+- 新增 AI 字段候选边界：只返回字段、页码、原句和待确认项；Pydantic 白名单校验；模型结果不直接写正式记录。
+- 新增加密模型设置页（Fernet）、AI 助手、帮助、404、409、旧版记录页与健康检查。
+- 新 UI：暗红档案夹 / 书签视觉、纸张纹理、七张原创 SVG 缩略图、桌面与 390/360 响应式矩阵；手机端异常改为卡片，避免中文竖排。
+- 本机验证：32 个测试通过；ruff / ruff format / mypy 通过；coverage 约 80%；空库与旧 `records` 库迁移均覆盖；真实旧库迁移保留 2 条记录。
+- 证据：13 张 Edge + Playwright 截图（1280/390/360，含真实 409）和 `assets/demo.gif`；真实导出样例在 `examples/`。
+- 已知边界：真实模型 Key、真实用户试用、Safari/旧安卓、弱网、手机键盘和打印尺寸未验证。
+
 ## 0.1.1 · 2026-11-29
 
 - 新增独立模型设置页 `/app/settings/ai`：OpenAI 兼容 Base URL、模型名、Key；Key 以 Fernet 密文本机保存，页面只显示末四位。

@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% from "_matrix.html" import matrix %}
+{% block title %}本次发布计划 · Rights Ledger{% endblock %}
+{% block body %}
+{% if not plan %}
+<section class="empty-page">
+  <span class="eyebrow">NO RELEASE PLAN</span>
+  <h1>还没有发布计划</h1>
+  <p>先登记素材，再选择本次要用的渠道。</p>
+  <a class="btn primary" href="/app/assets/new">登记第一件素材</a>
+</section>
+{% else %}
+<section class="page-head">
+  <div>
+    <div class="crumbs"><a href="/app/assets">素材档案</a><span>/</span><span>本次发布计划</span></div>
+    <h1>{{ plan.name }}</h1>
+    <p class="page-deck">发布日 <strong>{{ plan.release_date }}</strong> · 负责人 {{ plan.owner }} · 计划版本 <strong>r{{ plan.revision }}</strong></p>
+  </div>
+  <div class="head-actions">
+    <span class="status-pill {% if plan.status == 'checked' and latest_check and latest_check.plan_revision == plan.revision %}good{% else %}warn{% endif %}">
+      {% if plan.status == 'checked' and latest_check and latest_check.plan_revision == plan.revision %}已核验{% else %}待重新核验{% endif %}
+    </span>
+    <a class="btn quiet" href="/app/plans/{{ plan.id }}">编辑计划</a>
+    <form method="post" action="/app/plans/{{ plan.id }}/check" class="inline-form">
+      <button class="btn primary" type="submit">重新核验并留档</button>
+    </form>
+  </div>
+</section>
+
+<section class="metric-grid" aria-label="本次计划核验摘要">
+  <div class="metric"><span>计划内用项</span><b>{{ counts.planned }}</b><small>{{ counts.planned }} 格中逐项核对</small></div>
+  <div class="metric good"><span>符合已录条件</span><b>{{ counts.ok }}</b><small>期限、渠道、署名均通过</small></div>
+  <div class="metric bad"><span>超出</span><b>{{ counts.exceeded }}</b><small>必须换素材或补授权</small></div>
+  <div class="metric warn"><span>待核实</span><b>{{ counts.review }}</b><small>证据或范围还不能确认</small></div>
+</section>
+
+<div class="workbench-grid">
+  <div class="main-stack">
+  <section class="panel matrix-panel">
+    <div class="panel-head">
+      <div>
+        <span class="eyebrow">RELEASE MATRIX</span>
+        <h2>素材 × 渠道</h2>
+      </div>
+      <span class="panel-note">点计划内的格子回到证据</span>
+    </div>
+    {{ matrix(rows) }}
+  </section>
+
+  <section class="panel reading-guide">
+    <div class="panel-head">
+      <div>
+        <span class="eyebrow">READING THE MATRIX</span>
+        <h2>这张矩阵怎么读</h2>
+      </div>
+      <span class="panel-note">结论只到已录条件为止</span>
+    </div>
+    <div class="rule-grid">
+      <div><b>期限</b><p>发布日当天仍在授权期内才算通过；到期日等于发布日不扣。</p></div>
+      <div><b>渠道</b><p>只认已录渠道。未授印刷，不会因为「先印再说」变绿。</p></div>
+      <div><b>证据</b><p>缺证据、条款待确认或范围模糊，一律进入待核实，不当作可用。</p></div>
+      <div><b>未排</b><p>「未排」表示这次不投这个渠道，不等于素材本身没有其他限制。</p></div>
+    </div>
+  </section>
+  </div>
+
+  <aside class="side-stack">
+    <section class="panel exception-panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">NEEDS ATTENTION</span>
+          <h2>发布前要处理</h2>
+        </div>
+        <span class="count-badge">{{ exceptions|length }}</span>
+      </div>
+      {% if exceptions %}
+        {% for cell in exceptions %}
+        <a class="exception {{ cell.tone }}" href="{% if cell.evidence_id %}/app/evidence/{{ cell.evidence_id }}{% else %}/app/assets/{{ cell.asset_id }}{% endif %}">
+          <span class="exception-mark">{{ cell.status_symbol }}</span>
+          <span class="exception-copy">
+            <b>{{ cell.asset_name }} <em>/ {{ cell.channel_label }}</em></b>
+            <small>{{ cell.reason }}</small>
+          </span>
+          <span class="exception-arrow">→</span>
+        </a>
+        {% endfor %}
+      {% else %}
+        <p class="empty">所有计划内用项都已通过已录条件。发布前仍建议人工复核原件。</p>
+      {% endif %}
+      <p class="fine">「待核实」不等于可用；点条目可打开授权证据或素材档案。</p>
+    </section>
+
+    <section class="panel latest-panel">
+      <div class="panel-head">
+        <div>
+          <span class="eyebrow">LAST CHECK</span>
+          <h2>最近核验</h2>
+        </div>
+      </div>
+      {% if latest_check %}
+      <p class="latest-summary">{{ latest_check.summary }}</p>
+      <div class="latest-meta">
+        <span>{{ latest_check.checked_at[:16].replace('T', ' ') }}</span>
+        <span>基于 r{{ latest_check.plan_revision }}</span>
+      </div>
+      {% if latest_check.plan_revision != plan.revision %}
+      <div class="stale-note">计划已改到 r{{ plan.revision }}，这份核验单是旧版。重新核验后再对外发送。</div>
+      {% endif %}
+      <div class="latest-links">
+        <a href="/app/checks/{{ latest_check.id }}">查看核验单</a>
+        <a href="/app/checks/{{ latest_check.id }}.csv">CSV</a>
+        <a href="/app/checks/{{ latest_check.id }}.zip">证据包</a>
+      </div>
+      {% else %}
+      <p class="empty">还没有核验单，点上方「重新核验并留档」。</p>
+      {% endif %}
+    </section>
+
+    <section class="panel quick-panel">
+      <span class="eyebrow">SHORTCUTS</span>
+      <a href="/app/assets/new">＋ 登记一件素材</a>
+      <a href="/app/plans/{{ plan.id }}">调整本次发布渠道</a>
+      <a href="/app/checks">查看全部核验记录</a>
+    </section>
+  </aside>
+</div>
+
+{% if plan.notes %}
+<section class="plan-note">
+  <span class="eyebrow">RELEASE NOTE</span>
+  <p>{{ plan.notes }}</p>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

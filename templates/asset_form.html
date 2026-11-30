@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}登记素材 · Rights Ledger{% endblock %}
+{% block body %}
+<section class="page-head narrow-head">
+  <div>
+    <div class="crumbs"><a href="/app/assets">素材档案</a><span>/</span><span>登记素材</span></div>
+    <h1>登记一件素材</h1>
+    <p class="page-deck">先把来源和授权原件记清楚，再决定它能不能进本次发布。</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn quiet" href="/app/assets">返回档案</a>
+  </div>
+</section>
+
+{% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+
+{% if draft %}
+<section class="draft-banner">
+  <div>
+    <span class="eyebrow">AI DRAFT · 待人工确认</span>
+    <h2>已从授权原文提取 {{ draft.payload.field_proposals|length }} 个候选</h2>
+    <p>下面表单已填入草稿，条款状态默认「待核实」。请逐项核对原件、页码和渠道，再自己保存。</p>
+  </div>
+  <span class="seal small">草稿</span>
+</section>
+{% endif %}
+
+<form class="form-layout" method="post" action="/app/assets/new">
+  <div class="form-main">
+    <section class="panel form-panel">
+      <div class="panel-head"><div><span class="eyebrow">01 / ASSET</span><h2>素材是什么</h2></div></div>
+      <div class="field-grid two">
+        <label class="field"><span>素材名称 *</span><input name="name" value="{{ values.name }}" placeholder="例如：雾港主视觉" required maxlength="120"></label>
+        <label class="field"><span>类型</span><select name="kind">{% for kind in asset_kinds %}<option value="{{ kind }}" {% if values.kind == kind %}selected{% endif %}>{{ kind }}</option>{% endfor %}</select></label>
+      </div>
+      <label class="field"><span>来源与作者</span><input name="source_note" value="{{ values.source_note }}" placeholder="摄影：阿岚 · 2026-02-28 · 雾港三号仓库" maxlength="240"></label>
+      <label class="field"><span>档案缩略图</span><select name="thumb">{% for thumb in thumb_choices %}<option value="{{ thumb.value }}" {% if values.thumb == thumb.value %}selected{% endif %}>{{ thumb.label }}</option>{% endfor %}</select></label>
+      <p class="fine">缩略图是档案封面，不是发布用的原图；真实原图仍由使用者自己保存。</p>
+    </section>
+
+    <section class="panel form-panel">
+      <div class="panel-head"><div><span class="eyebrow">02 / EVIDENCE</span><h2>授权证据</h2></div></div>
+      <div class="field-grid two">
+        <label class="field"><span>文件名称</span><input name="evidence_title" value="{{ values.evidence_title }}" placeholder="授权确认函" maxlength="160"></label>
+        <label class="field"><span>文件版本</span><input name="document_version" value="{{ values.document_version }}" placeholder="2026-03-12 / v1" maxlength="80"></label>
+      </div>
+      <div class="field-grid two">
+        <label class="field"><span>页码</span><input name="page" value="{{ values.page }}" placeholder="2" maxlength="24"></label>
+        <label class="field"><span>证据状态</span><label class="checkline"><input type="checkbox" name="evidence_confirmed" value="1" {% if values.evidence_status == 'confirmed' %}checked{% endif %}> 我已核对原件</label></label>
+      </div>
+      <label class="field"><span>原文摘录</span><textarea name="quote" rows="3" placeholder="把决定期限、渠道或署名的原句抄在这里">{{ values.quote }}</textarea></label>
+      <label class="field"><span>授权原文（可粘贴全文）</span><textarea name="full_text" rows="7" placeholder="完整原文会进入证据包；不填则使用上面的摘录。">{{ values.full_text }}</textarea></label>
+      <p class="fine">没有证据也可以先建档案，但条款会被标为待核实，不能进入发布核验。</p>
+    </section>
+
+    <section class="panel form-panel">
+      <div class="panel-head"><div><span class="eyebrow">03 / TERMS</span><h2>已确认的权利条件</h2></div></div>
+      <div class="field-grid two">
+        <label class="field"><span>授权截止日</span><input name="expiry" value="{{ values.expiry }}" placeholder="2027-12-31；永久可留空" inputmode="numeric"></label>
+        <label class="field"><span>署名要求</span><input name="credit" value="{{ values.credit }}" placeholder="摄影 阿岚" maxlength="160"></label>
+      </div>
+      <fieldset class="field channels-field"><legend>授权渠道 *</legend>
+        <div class="check-grid">
+          {% for channel in channels %}
+          <label class="checkline"><input type="checkbox" name="channels" value="{{ channel.name }}" {% if channel.name in values.selected_channels %}checked{% endif %}> {{ channel.label }} <small>{{ channel.hint }}</small></label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <div class="field-grid two">
+        <label class="field"><span>地域</span><input name="territory" value="{{ values.territory }}" placeholder="中国大陆" maxlength="120"></label>
+        <label class="field"><span>使用限制</span><input name="restrictions" value="{{ values.restrictions }}" placeholder="不得裁切人物面部；印刷 ≥300dpi" maxlength="2000"></label>
+      </div>
+      <label class="field"><span>模糊条款说明</span><textarea name="ambiguity_note" rows="2" placeholder="例如：邮件只写「品牌相关传播」，未列渠道">{{ values.ambiguity_note }}</textarea></label>
+      <label class="checkline confirm-line"><input type="checkbox" name="term_confirmed" value="1" {% if values.term_status == 'confirmed' %}checked{% endif %}> 我已逐项核对以上条件，可标记为已确认</label>
+    </section>
+  </div>
+
+  <aside class="form-side">
+    <section class="panel">
+      <span class="eyebrow">BEFORE SAVE</span>
+      <h2>保存前检查</h2>
+      <ul class="checklist">
+        <li>文件名和版本能在证据里对上</li>
+        <li>截止日按原文件抄，不把「永久」写成空</li>
+        <li>渠道只勾授权书里明确写的</li>
+        <li>模糊范围写进「模糊条款说明」，不要自己解释</li>
+      </ul>
+      <button class="btn primary full" type="submit">保存素材并打开档案</button>
+      <a class="btn quiet full" href="/app/assets">取消</a>
+      <p class="fine">保存后仍可在素材档案里修正；每次修改都会留下 revision。</p>
+    </section>
+    {% if draft %}
+    <section class="panel draft-list">
+      <span class="eyebrow">CANDIDATES</span>
+      {% for proposal in draft.payload.field_proposals %}
+      <div class="proposal">
+        <b>{{ proposal.label }}</b>
+        <span>{{ proposal.value }}</span>
+        <small>{{ proposal.source }}</small>
+        <em>{{ proposal.status }}</em>
+      </div>
+      {% endfor %}
+      {% if draft.payload.missing %}
+      <div class="missing"><b>仍缺</b>{% for item in draft.payload.missing %}<span>{{ item }}</span>{% endfor %}</div>
+      {% endif %}
+    </section>
+    {% endif %}
+  </aside>
+</form>
+{% endblock %}

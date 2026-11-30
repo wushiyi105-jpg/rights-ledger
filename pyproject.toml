@@ -1,11 +1,11 @@
 [project]
 name = "rights-ledger"
-version = "0.1.1"
-description = "采购权利台账：对齐采购单与送货单，按箱规换算并导出差异。"
+version = "0.1.2"
+description = "发布权利档案夹：素材、授权证据、期限渠道与逐格核验。"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
-authors = [{name = "shiyi"}]
+authors = [{name = "小米"}]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",
@@ -19,8 +19,20 @@ dependencies = [
   "httpx>=0.27,<1",
 ]
 
+[project.urls]
+Homepage = "https://github.com/wushiyi105-jpg/rights-ledger"
+Issues = "https://github.com/wushiyi105-jpg/rights-ledger/issues"
+
 [dependency-groups]
-dev = ["pytest>=8,<9", "httpx>=0.27,<1", "ruff>=0.6,<1"]
+dev = [
+  "pytest>=8,<9",
+  "pytest-cov>=5,<7",
+  "httpx>=0.27,<1",
+  "ruff>=0.6,<1",
+  "mypy>=1.11,<2",
+  "pillow>=10,<12",
+  "playwright>=1.45,<2",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -32,6 +44,15 @@ packages = ["rights_ledger"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["rights_ledger"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
 
 [tool.ruff]
 line-length = 120
@@ -40,3 +61,10 @@ target-version = "py310"
 [tool.ruff.lint]
 select = ["E", "F", "I"]
 ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true

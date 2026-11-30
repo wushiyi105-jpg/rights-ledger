@@ -1,21 +1,58 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% block title %}{{ p.name }}{% endblock %}</title>
-<link rel="stylesheet" href="/static/app.css">
-<style>:root{--bg:{{ p.theme.bg }};--surface:{{ p.theme.surface }};--ink:{{ p.theme.ink }};--muted:{{ p.theme.muted }};--line:{{ p.theme.line }};--accent:{{ p.theme.accent }};--accent2:{{ p.theme.accent2 }};--radius:{{ p.theme.radius }};--body:{{ p.theme.font }};--display:{{ p.theme.serif }}}</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}{{ p.name }} · {{ p.cn }}{% endblock %}</title>
+  <meta name="description" content="{{ p.deck }}">
+  <link rel="stylesheet" href="/static/app.css">
+  <style>
+    :root {
+      --bg: {{ p.theme.bg }};
+      --surface: {{ p.theme.surface }};
+      --surface2: {{ p.theme.surface2 }};
+      --ink: {{ p.theme.ink }};
+      --muted: {{ p.theme.muted }};
+      --line: {{ p.theme.line }};
+      --accent: {{ p.theme.accent }};
+      --accent2: {{ p.theme.accent2 }};
+      --gold: {{ p.theme.gold }};
+      --radius: {{ p.theme.radius }};
+      --body: {{ p.theme.font }};
+      --display: {{ p.theme.serif }};
+    }
+  </style>
 </head>
-<body data-layout="{{ p.layout|default('split') }}">
-<header class="top">
-  <a class="brand" href="/"><span class="mark">{{ p.name }}</span><span class="kick">{{ p.kicker }}</span></a>
-  <nav>
-    <a href="/app">工作台</a><a href="/app/records">记录</a><a href="/app/assistant">AI 助手</a><a href="/app/settings/ai">模型设置</a><a href="/help">帮助</a>
-  </nav>
-</header>
-{% block body %}{% endblock %}
-<footer class="foot"><span>{{ p.name }} · v0.1.1</span><span>本地单机 · 数据留在本机</span></footer>
-{% block scripts %}{% endblock %}
+<body class="page-{{ active or 'home' }}">
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="masthead">
+    <a class="brand" href="/" aria-label="Rights Ledger 首页">
+      <span class="brand-stamp" aria-hidden="true">RL</span>
+      <span class="brand-word">
+        <strong>Rights Ledger</strong>
+        <small>发布权利档案夹</small>
+      </span>
+    </a>
+    <nav class="main-nav" aria-label="主导航">
+      <a href="/app" class="{% if active == 'workbench' %}on{% endif %}">本次计划</a>
+      <a href="/app/assets" class="{% if active == 'assets' %}on{% endif %}">素材档案</a>
+      <a href="/app/checks" class="{% if active == 'checks' %}on{% endif %}">核验记录</a>
+      <a href="/app/assistant" class="{% if active == 'assistant' %}on{% endif %}">AI 助手</a>
+      <a href="/help" class="{% if active == 'help' %}on{% endif %}">帮助</a>
+      <a href="/app/settings" class="{% if active == 'settings' %}on{% endif %}">设置</a>
+    </nav>
+  </header>
+
+  <main id="main" class="site-main">
+    {% block body %}{% endblock %}
+  </main>
+
+  <footer class="site-foot">
+    <span><strong>{{ p.name }}</strong> · v{{ p.version }}</span>
+    <span>本地单机 · 原始证据留在本机</span>
+    <a href="/help#project-author">小米 · 作者与联系</a>
+  </footer>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

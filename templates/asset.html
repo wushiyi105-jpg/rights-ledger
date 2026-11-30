@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}{{ asset.name }} · Rights Ledger{% endblock %}
+{% block body %}
+{% set term = asset.term %}
+<section class="page-head asset-head">
+  <div class="asset-heading">
+    <img class="asset-cover" src="/static/{{ asset.thumb }}" alt="{{ asset.name }} 缩略图" width="320" height="220">
+    <div>
+      <div class="crumbs"><a href="/app/assets">素材档案</a><span>/</span><span>{{ asset.id }}</span></div>
+      <h1>{{ asset.name }}</h1>
+      <p class="page-deck">{{ asset.kind }} · {{ asset.source_note }}</p>
+      <div class="tag-row">
+        {% if term and term.status == 'confirmed' and asset.evidence %}
+        <span class="status-pill good">权利已确认</span>
+        {% elif term and term.evidence_id %}
+        <span class="status-pill warn">条款待核实</span>
+        {% else %}
+        <span class="status-pill bad">缺授权证据</span>
+        {% endif %}
+        <span class="tag">{{ asset.id }}</span>
+        {% if term %}<span class="tag">条件 r{{ term.revision }}</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="head-actions">
+    <a class="btn quiet" href="/app">回本次计划</a>
+    {% if term and term.evidence_id %}<a class="btn primary" href="/app/evidence/{{ term.evidence_id }}">打开授权证据</a>{% endif %}
+  </div>
+</section>
+
+{% if saved %}<div class="notice" role="status">权利条件已保存，新的 revision 已生效。</div>{% endif %}
+{% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+
+<section class="detail-grid">
+  <div class="detail-main">
+    <section class="panel">
+      <div class="panel-head"><div><span class="eyebrow">TERMS ON FILE</span><h2>已录权利条件</h2></div></div>
+      {% if term %}
+      <dl class="fact-grid">
+        <div><dt>条款状态</dt><dd>{% if term.status == 'confirmed' %}已确认{% else %}待人工确认{% endif %}</dd></div>
+        <div><dt>授权截止</dt><dd>{{ term.expiry or '未写截止 / 永久' }}</dd></div>
+        <div><dt>授权渠道</dt><dd>{% for channel in term.allowed_channels %}<span class="tag">{{ channel }}</span>{% else %}未登记{% endfor %}</dd></div>
+        <div><dt>署名要求</dt><dd>{{ term.credit or '未登记' }}</dd></div>
+        <div><dt>地域</dt><dd>{{ term.territory or '未登记' }}</dd></div>
+        <div><dt>证据</dt><dd>{% if term.evidence_id %}<a href="/app/evidence/{{ term.evidence_id }}">{{ term.evidence_title or term.evidence_id }}</a> · 第 {{ term.page or '—' }} 页{% else %}<span class="bad-text">缺证据</span>{% endif %}</dd></div>
+        <div class="wide"><dt>使用限制</dt><dd>{{ term.restrictions or '未登记' }}</dd></div>
+        {% if term.ambiguity_note %}<div class="wide"><dt>模糊条款</dt><dd class="warn-text">{{ term.ambiguity_note }}</dd></div>{% endif %}
+      </dl>
+      {% else %}
+      <p class="empty">这件素材还没有权利条件。先在下方登记，或关联一份授权证据。</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div><span class="eyebrow">IN THIS RELEASE</span><h2>本次计划里的用途</h2></div></div>
+      {% if asset.uses %}
+      <div class="use-list">
+        {% for use in asset.uses %}
+        <div class="use-row {{ 'good' if use.status == 'ok' else ('bad' if use.status == 'exceeded' else 'warn') }}">
+          <span class="use-channel">{{ use.channel_label }}</span>
+          <b>{{ use.placement }}</b>
+          <span class="use-state">{{ use.status_label }}</span>
+          <small>{{ use.reason }}</small>
+          <a href="/app/plans/{{ use.plan_id }}">改计划 →</a>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="empty">这件素材还没有排进本次计划。</p>
+      {% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div><span class="eyebrow">EVIDENCE FILES</span><h2>授权证据</h2></div></div>
+      {% if asset.evidence %}
+        {% for evidence in asset.evidence %}
+        <a class="evidence-row" href="/app/evidence/{{ evidence.id }}">
+          <span class="evidence-icon">§</span>
+          <span>
+            <b>{{ evidence.title }}</b>
+            <small>{{ evidence.document_version }} · 第 {{ evidence.page }} 页 · {{ evidence.status == 'confirmed' and '已核对' or '待核实' }}</small>
+            <em>{{ evidence.quote[:96] }}{% if evidence.quote|length > 96 %}…{% endif %}</em>
+          </span>
+          <span class="evidence-hash">{{ evidence.sha256[:12] }}…</span>
+        </a>
+        {% endfor %}
+      {% else %}
+      <p class="empty">没有关联证据。下方可以补登或保持「待核实」。</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="detail-side">
+    <section class="panel form-panel sticky-panel">
+      <div class="panel-head"><div><span class="eyebrow">EDIT RIGHTS</span><h2>登记素材权利</h2></div></div>
+      <form method="post" action="/app/assets/{{ asset.id }}/rights">
+        <input type="hidden" name="base_revision" value="{{ term.revision if term else 0 }}">
+        <label class="field"><span>素材名称</span><input name="name" value="{{ asset.name }}" required maxlength="120"></label>
+        <div class="field-grid two">
+          <label class="field"><span>类型</span><select name="kind">{% for kind in asset_kinds %}<option value="{{ kind }}" {% if asset.kind == kind %}selected{% endif %}>{{ kind }}</option>{% endfor %}</select></label>
+          <label class="field"><span>截止日</span><input name="expiry" value="{{ term.expiry if term else '' }}" placeholder="2027-12-31" inputmode="numeric"></label>
+        </div>
+        <label class="field"><span>来源与作者</span><input name="source_note" value="{{ asset.source_note }}" maxlength="240"></label>
+        <fieldset class="field channels-field"><legend>授权渠道</legend>
+          <div class="check-grid compact-grid">
+            {% for channel in channels %}
+            <label class="checkline"><input type="checkbox" name="channels" value="{{ channel.name }}" {% if term and channel.name in term.allowed_channels %}checked{% endif %}> {{ channel.label }}</label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <div class="field-grid two">
+          <label class="field"><span>署名</span><input name="credit" value="{{ term.credit if term else '' }}" maxlength="160"></label>
+          <label class="field"><span>地域</span><input name="territory" value="{{ term.territory if term else '' }}" maxlength="120"></label>
+        </div>
+        <label class="field"><span>使用限制</span><textarea name="restrictions" rows="2">{{ term.restrictions if term else '' }}</textarea></label>
+        <label class="field"><span>模糊条款说明</span><textarea name="ambiguity_note" rows="2" placeholder="只写原文里无法确定的适用范围">{{ term.ambiguity_note if term else '' }}</textarea></label>
+        <label class="field"><span>关联证据</span>
+          <select name="evidence_id">
+            <option value="">不关联</option>
+            {% for evidence in asset.evidence %}<option value="{{ evidence.id }}" {% if term and term.evidence_id == evidence.id %}selected{% endif %}>{{ evidence.id }} · {{ evidence.title }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="field"><span>条款状态</span>
+          <select name="status">
+            <option value="needs_review" {% if not term or term.status != 'confirmed' %}selected{% endif %}>待人工确认</option>
+            <option value="confirmed" {% if term and term.status == 'confirmed' %}selected{% endif %}>已确认，可作为发布依据</option>
+          </select>
+        </label>
+        <button class="btn primary full" type="submit">保存权利条件</button>
+        <p class="fine">保存会递增 revision；旧页面再次提交会得到 409，不会覆盖新条件。</p>
+      </form>
+    </section>
+  </aside>
+</section>
+{% endblock %}

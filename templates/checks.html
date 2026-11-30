@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}核验记录 · Rights Ledger{% endblock %}
+{% block body %}
+<section class="page-head">
+  <div>
+    <div class="crumbs"><a href="/app">本次计划</a><span>/</span><span>核验记录</span></div>
+    <h1>核验记录</h1>
+    <p class="page-deck">每次重新核验都会留一份快照；计划改了，旧单据仍然能看，但会标出它基于哪一版。</p>
+  </div>
+  <div class="head-actions"><a class="btn primary" href="/app">回本次计划</a></div>
+</section>
+
+{% if checks %}
+<section class="check-list">
+  {% for check in checks %}
+  <a class="check-card" href="/app/checks/{{ check.id }}">
+    <span class="check-date">{{ check.checked_at[:10] }}<small>{{ check.checked_at[11:16] }}</small></span>
+    <span class="check-body">
+      <b>{{ check.summary }}</b>
+      <small>计划版本 r{{ check.plan_revision }} · 核验编号 {{ check.id }}</small>
+    </span>
+    <span class="status-pill {% if check.status == 'ok' %}good{% else %}warn{% endif %}">{{ '全部符合' if check.status == 'ok' else '有待处理' }}</span>
+    <span class="check-arrow">→</span>
+  </a>
+  {% endfor %}
+</section>
+{% else %}
+<section class="empty-page"><h1>还没有核验记录</h1><p>从本次计划点一次「重新核验并留档」。</p><a class="btn primary" href="/app">去计划</a></section>
+{% endif %}
+{% endblock %}

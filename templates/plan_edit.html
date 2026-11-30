@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}编辑发布计划 · Rights Ledger{% endblock %}
+{% block body %}
+<section class="page-head">
+  <div>
+    <div class="crumbs"><a href="/app">本次计划</a><span>/</span><span>编辑计划</span></div>
+    <h1>选择这次要发布的格子</h1>
+    <p class="page-deck">先定发布日和渠道，再逐格勾选素材用途。保存后计划版本递增，旧核验单会保留但标成旧版。</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn quiet" href="/app">取消</a>
+  </div>
+</section>
+
+{% if error %}<div class="alert" role="alert">{{ error }}</div>{% endif %}
+
+<form method="post" action="/app/plans/{{ plan.id }}" class="plan-form">
+  <input type="hidden" name="base_revision" value="{{ plan.revision }}">
+  <section class="panel plan-meta-panel">
+    <div class="field-grid three">
+      <label class="field"><span>计划名称</span><input name="name" value="{{ plan.name }}" required maxlength="160"></label>
+      <label class="field"><span>发布日</span><input name="release_date" value="{{ plan.release_date }}" required inputmode="numeric"></label>
+      <label class="field"><span>负责人</span><input name="owner" value="{{ plan.owner }}" maxlength="80"></label>
+    </div>
+    <label class="field"><span>发布备注</span><textarea name="notes" rows="2">{{ plan.notes }}</textarea></label>
+    <div class="form-actions">
+      <button class="btn primary" type="submit">保存计划</button>
+      <button class="btn accent" type="submit" name="then_check" value="1">保存并重新核验</button>
+      <span class="fine">当前 r{{ plan.revision }} · 已选 <strong id="selected-count">{{ selected|length }}</strong> 格</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div><span class="eyebrow">PICK CELLS</span><h2>素材 × 渠道</h2></div>
+      <span class="panel-note">勾选计划内用项；空白表示本次不投这个渠道</span>
+    </div>
+    <div class="matrix-wrap">
+      <table class="matrix edit-matrix">
+        <thead>
+          <tr><th class="asset-head">素材</th>{% for channel in channels %}<th class="channel-head"><span>{{ channel.label }}</span><small>{{ channel.hint }}</small></th>{% endfor %}</tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <th class="asset-cell" scope="row">
+              <a class="asset-link" href="/app/assets/{{ row.asset.id }}">
+                <img class="thumb" src="/static/{{ row.asset.thumb }}" alt="{{ row.asset.name }} 缩略图" width="46" height="34">
+                <span class="asset-text"><b>{{ row.asset.name }}</b><small>{{ row.asset.id }} · {{ row.asset.kind }}</small></span>
+              </a>
+            </th>
+            {% for cell in row.cells %}
+            <td class="mx-cell {{ cell.tone }}">
+              <label class="cell-check">
+                <input type="checkbox" name="cell" value="{{ cell.asset_id }}|{{ cell.channel }}" {% if (cell.asset_id ~ '|' ~ cell.channel) in selected %}checked{% endif %}>
+                <span class="check-box" aria-hidden="true"></span>
+                <span class="check-copy"><b>{{ cell.status_symbol }}</b><small>{{ cell.status_label }}</small></span>
+              </label>
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="matrix-legend">
+      <span><i class="dot good"></i>符合</span><span><i class="dot bad"></i>超出</span><span><i class="dot warn"></i>待核实</span><span><i class="dot muted"></i>未排</span>
+      <span class="legend-note">勾选后以发布日重新计算；不是直接改结论</span>
+    </div>
+  </section>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+  const boxes = document.querySelectorAll('input[name="cell"]');
+  const count = document.getElementById('selected-count');
+  const update = () => { if (count) count.textContent = document.querySelectorAll('input[name="cell"]:checked').length; };
+  boxes.forEach(box => box.addEventListener('change', update));
+  update();
+</script>
+{% endblock %}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-label="夜航预告片缩略图">
+  <rect width="320" height="220" fill="#151a22"/>
+  <rect x="18" y="18" width="284" height="184" fill="#202b3a"/>
+  <path d="M18 150L100 45l50 58 39-30 79 77v42H18z" fill="#15202c"/>
+  <path d="M18 157l68-45 40 22 45-37 75 54v51H18z" fill="#0c1016"/>
+  <circle cx="248" cy="62" r="16" fill="#d8b36e" opacity=".9"/>
+  <rect x="38" y="150" width="62" height="4" fill="#a94345"/>
+  <rect x="38" y="162" width="112" height="2" fill="#d8c9b3" opacity=".4"/>
+  <text x="38" y="66" fill="#f1e2cd" font-family="Georgia, serif" font-size="15" letter-spacing="4">NIGHT FLIGHT</text>
+  <text x="38" y="88" fill="#a94345" font-family="Georgia, serif" font-size="9" letter-spacing="3">FILM / 02</text>
+  <g fill="#d8c9b3" opacity=".4">
+    <rect x="268" y="28" width="6" height="14"/><rect x="280" y="28" width="6" height="14"/>
+    <rect x="268" y="52" width="6" height="14"/><rect x="280" y="52" width="6" height="14"/>
+    <rect x="268" y="76" width="6" height="14"/><rect x="280" y="76" width="6" height="14"/>
+  </g>
+</svg>

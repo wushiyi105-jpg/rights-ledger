@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}出错了 · Rights Ledger{% endblock %}
+{% block body %}
+<section class="empty-page">
+  <span class="eyebrow">ERROR</span>
+  <h1>这一步没有完成</h1>
+  <p>{{ message or '服务端没有完成请求。数据没有被标记为已保存，请回到上一页重试。' }}</p>
+  <div class="empty-actions"><a class="btn primary" href="/app">回本次计划</a><a class="btn quiet" href="/help">看帮助</a></div>
+</section>
+{% endblock %}

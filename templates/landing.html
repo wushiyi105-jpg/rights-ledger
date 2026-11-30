@@ -1,23 +1,73 @@
 {% extends "base.html" %}
-{% block title %}{{ p.name }} · {{ p.kicker }}{% endblock %}
+{% from "_matrix.html" import matrix %}
+{% block title %}Rights Ledger · 发布前把素材权利核到证据{% endblock %}
 {% block body %}
-<main class="landing">
-  <section class="hero">
-    <span class="rule">{{ p.kicker }}</span>
+<section class="landing">
+  <div class="hero-copy">
+    <span class="eyebrow">RIGHTS ARCHIVE / 发布前核验</span>
     <h1>{{ p.headline }}</h1>
     <p class="deck">{{ p.deck }}</p>
-    <div class="steps">{% for step in p.steps %}<span><b>0{{ loop.index }}</b>{{ step }}</span>{% endfor %}</div>
-    <div class="cta-row"><a class="btn" href="/app">{{ p.action }}</a><a class="btn ghost" href="/app">打开工作台</a></div>
-  </section>
-  <section class="proof">
-    <span class="eyebrow">真实样例的结果</span>
-    <h2>{{ sample.title }}</h2>
-    <p>{{ sample.summary }}</p>
-    <div class="metrics">{% for m in sample.metrics %}<div class="metric {{ m.tone }}"><span>{{ m.label }}</span><b>{{ m.value }}</b></div>{% endfor %}</div>
-    {% for section in sample.sections[:1] %}
-      <div class="mini-table"><table><thead><tr>{% for c in section.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for row in section.rows %}<tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-    {% endfor %}
-    <p class="fine">这是本地种子数据的实际输出，不是效果图。</p>
-  </section>
-</main>
+    <div class="hero-actions">
+      <a class="btn primary" href="/app">{{ p.action }}</a>
+      {% if latest_check %}
+      <a class="btn quiet" href="/app/checks/{{ latest_check.id }}">看最近一份核验单</a>
+      {% endif %}
+    </div>
+    <ol class="steps">
+      {% for step in p.steps %}
+      <li><span>0{{ loop.index }}</span>{{ step }}</li>
+      {% endfor %}
+    </ol>
+    <p class="hero-foot">六个素材、四种渠道、十五格计划；每一格都能点回授权原文。没有证据的条款不会被判成可用。</p>
+  </div>
+
+  <aside class="folder-stack" aria-label="本次发布计划的样例核验">
+    <div class="folder-tab">本次发布计划 · r{{ plan.revision if plan else '—' }}</div>
+    <div class="folder-card">
+      <div class="proof-head">
+        <div>
+          <span class="eyebrow">CURRENT RELEASE</span>
+          <h2>{{ plan.name if plan else '还没有发布计划' }}</h2>
+        </div>
+        <span class="seal">核验<br>中</span>
+      </div>
+      {% if plan %}
+      <p class="proof-meta">发布日 {{ plan.release_date }} · 负责人 {{ plan.owner }}</p>
+      <div class="proof-counts">
+        <div><b>{{ counts.planned }}</b><span>计划格</span></div>
+        <div class="good"><b>{{ counts.ok }}</b><span>符合</span></div>
+        <div class="bad"><b>{{ counts.exceeded }}</b><span>超出</span></div>
+        <div class="warn"><b>{{ counts.review }}</b><span>待核实</span></div>
+      </div>
+      {{ matrix(rows, compact=True) }}
+      <div class="proof-bottom">
+        {% if latest_check %}
+        <span>最近核验 {{ latest_check.checked_at[:16].replace('T', ' ') }}</span>
+        <a href="/app/checks/{{ latest_check.id }}">打开完整核验单 →</a>
+        {% endif %}
+      </div>
+      {% else %}
+      <p class="empty">数据库里还没有素材，请先运行 seed 或新建素材。</p>
+      {% endif %}
+    </div>
+  </aside>
+</section>
+
+<section class="principles" aria-label="产品原则">
+  <article>
+    <span class="principle-no">01</span>
+    <h2>先有原件，再谈可用</h2>
+    <p>授权书、邮件、合同都按文件版本和页码留档。缺证据、范围模糊、署名没写，都进入待核实，不会被悄悄放过。</p>
+  </article>
+  <article>
+    <span class="principle-no">02</span>
+    <h2>按渠道逐格判断</h2>
+    <p>同一个素材在官网、社交媒体、印刷和邮件里的权利可能不同。期限、渠道、地域、署名一次对齐，核验结果才有意义。</p>
+  </article>
+  <article>
+    <span class="principle-no">03</span>
+    <h2>带走一份能复核的单</h2>
+    <p>导出发布核验 CSV、Markdown、素材登记表和证据索引；证据包还附原文和 SHA-256，审片人不用再问“依据在哪”。</p>
+  </article>
+</section>
 {% endblock %}
