@@ -158,4 +158,4 @@ MIT。
 
 ---
 
-小米 · GitHub [@wushiyi105-jpg](https://github.com/wushiyi105-jpg) · 17612850106
+Burkhard Kellie · 邮箱 BurkhardKellie@outlook.com
