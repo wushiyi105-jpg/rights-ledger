@@ -46,8 +46,8 @@ Open `http://127.0.0.1:8000`.
 With Docker:
 
 ```bash
-docker build -t rights-ledger:0.1.2 .
-docker run --rm -p 8000:8000 -v rights-ledger-data:/app/data rights-ledger:0.1.2
+docker build -t rights-ledger:0.1.3 .
+docker run --rm -p 8000:8000 -v rights-ledger-data:/app/data rights-ledger:0.1.3
 ```
 
 The database defaults to `data/rights-ledger.db` and can be overridden with `RIGHTS_LEDGER_DB`. Existing databases that only have the old `records` table are migrated on startup; legacy rows are preserved.
@@ -112,7 +112,7 @@ uv run pytest --cov=rights_ledger
 uv run python -m rights_ledger export
 ```
 
-Local `v0.1.2`: 32 tests pass, ruff/format/mypy pass, coverage about 80%; empty-database and legacy-`records` migration are covered; the real legacy database was migrated with both old records preserved.
+Local `v0.1.3`: 33 tests pass; ruff/format/mypy over 19 source files; coverage 80%. The settings page now has a regression for 303-save, banner, and query-string-free refresh with values preserved. Four same-commit settings screenshots at 1280/390 have no horizontal overflow; the 390 view is an emulated viewport, not a physical phone.
 
 ## Known limits
 

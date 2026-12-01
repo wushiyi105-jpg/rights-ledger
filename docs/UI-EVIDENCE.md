@@ -46,3 +46,15 @@
 - Safari、Firefox、旧安卓 WebView、真实手机键盘、弱网和打印尺寸未实测。
 - 真实模型连接未用开发者 Key 代验；AI 助手失败态由测试和模拟响应覆盖，未截真实第三方错误页。
 - 真实用户试用 0 人；截图只证明本机 Edge 渲染和交互，不证明跨设备一致性。
+## v0.1.3 设置页保存与刷新补件
+
+`scripts/capture_settings_v013.py` 真实启动 `127.0.0.1:8145`，Playwright 1.65.2 + Microsoft Edge 158.0.4370.45 headless，临时 DB/设置隔离。
+
+| 文件 | 尺寸 | 覆盖点 |
+| --- | --- | --- |
+| `assets/shots/rights-ledger-v0.1.3-settings-1280-initial.png` | 1280×900 | 页脚 v0.1.3，无保存提示，初始 `本机用户/渠道` |
+| `assets/shots/rights-ledger-v0.1.3-settings-1280-saved.png` | 1280×900 | 303 后显示「设置已保存。」，`小米/渠道` |
+| `assets/shots/rights-ledger-v0.1.3-settings-1280-refreshed.png` | 1280×900 | 去查询串刷新提示消失，值保留 |
+| `assets/shots/rights-ledger-v0.1.3-settings-390-saved.png` | 780×1688（390×844，DPR 2） | 手机保存提示与值，无横向溢出 |
+
+UI JSON：`assets/evidence/rights-ledger-v0.1.3-settings-ui.json`，SHA-256 `4262d3c4d29f5a7864d13f01f350987db3cf567b7a5fe98285901fd77f60304f`；4 组检查全 true。手机为视口模拟，不是真机。

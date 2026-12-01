@@ -48,8 +48,8 @@ uv run python -m rights_ledger web --port 8000
 也可以直接用 Docker：
 
 ```powershell
-docker build -t rights-ledger:0.1.2 .
-docker run --rm -p 8000:8000 -v rights-ledger-data:/app/data rights-ledger:0.1.2
+docker build -t rights-ledger:0.1.3 .
+docker run --rm -p 8000:8000 -v rights-ledger-data:/app/data rights-ledger:0.1.3
 ```
 
 数据库默认 `data/rights-ledger.db`，可用 `RIGHTS_LEDGER_DB` 覆盖；本机设置默认 `data/settings.json`，可用 `RIGHTS_LEDGER_SETTINGS` 覆盖。旧版只有 `records` 表的数据库会在首次启动时自动迁移，旧记录保留。
@@ -142,7 +142,7 @@ uv run pytest --cov=rights_ledger
 uv run python -m rights_ledger export
 ```
 
-`v0.1.2` 的本机结果：32 个测试通过，ruff / format / mypy 通过，coverage 约 80%；空库和旧 `records` 库迁移均有测试；真实旧库迁移后保留 2 条旧记录。
+`v0.1.3` 的本机结果：33 个测试通过，ruff / format / mypy 19 个源文件 0 问题，coverage 80%；新增设置页保存 303、刷新提示消失和值保留回归；4 张同提交设置页截图（1280/390）均无横向溢出。`v0.1.2` 的空库和旧 `records` 库迁移测试继续保留，真实旧库迁移后保留 2 条旧记录。
 
 ## 已知边界
 

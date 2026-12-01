@@ -244,3 +244,26 @@ def test_settings_pages_and_404(clean_db, tmp_path, monkeypatch):
     assert c.get("/no-such-page").status_code == 404
     assert "不在档案夹里" in c.get("/no-such-page").text
     assert c.get("/health").json()["version"] == PRODUCT["version"]
+
+
+def test_settings_save_banner_and_refresh(clean_db, tmp_path, monkeypatch):
+    store = SettingsStore(tmp_path / "settings.json")
+    monkeypatch.setattr(web, "settings_store", store)
+    c = client()
+    response = c.post(
+        "/app/settings",
+        data={"display_name": "小米", "unit": "渠道"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/app/settings?saved=1"
+
+    saved = c.get("/app/settings?saved=1")
+    assert "设置已保存。" in saved.text
+    assert 'value="小米"' in saved.text
+    assert 'value="渠道"' in saved.text
+
+    refreshed = c.get("/app/settings")
+    assert "设置已保存。" not in refreshed.text
+    assert 'value="小米"' in refreshed.text
+    assert 'value="渠道"' in refreshed.text

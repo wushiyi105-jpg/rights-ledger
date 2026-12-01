@@ -1,0 +1,94 @@
+{
+  "product": "Rights Ledger",
+  "version": "v0.1.3",
+  "generated_at": "2026-12-02T00:19:19+0800",
+  "browser": {
+    "engine": "Chromium",
+    "channel": "msedge",
+    "version": "158.0.4370.45",
+    "headless": true
+  },
+  "server": "http://127.0.0.1:8145",
+  "device_note": "1280×900 桌面与 390×844/DPR 2 手机均为 Playwright CSS 视口模拟，不是手机真机。",
+  "runtime": {
+    "db": "data\\ui-v015\\rights-ledger-v013.db",
+    "settings": "data\\ui-v015\\settings.json"
+  },
+  "checks": {
+    "desktop_initial": {
+      "footer_has_v013": true,
+      "notice_absent": true,
+      "display_name": "本机用户",
+      "unit": "渠道",
+      "no_horizontal_overflow": true
+    },
+    "desktop_saved": {
+      "url": "http://127.0.0.1:8145/app/settings?saved=1",
+      "notice": "设置已保存。",
+      "display_name": "小米",
+      "unit": "渠道",
+      "settings_file": {
+        "display_name": "小米",
+        "unit": "渠道"
+      },
+      "no_horizontal_overflow": true
+    },
+    "desktop_refreshed": {
+      "notice_absent": true,
+      "display_name": "小米",
+      "unit": "渠道",
+      "no_horizontal_overflow": true
+    },
+    "mobile_saved": {
+      "url": "http://127.0.0.1:8145/app/settings?saved=1",
+      "notice": "设置已保存。",
+      "display_name": "小米手机",
+      "unit": "渠道",
+      "settings_file": {
+        "display_name": "小米手机",
+        "unit": "渠道"
+      },
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dpr": 2,
+      "no_horizontal_overflow": true,
+      "initial_no_horizontal_overflow": true
+    }
+  },
+  "shots": [
+    {
+      "name": "rights-ledger-v0.1.3-settings-1280-initial.png",
+      "bytes": 151892,
+      "sha256": "5991649686503c594c58c5368b314cac3fce516d4d94a0273fed9a3597628617",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "name": "rights-ledger-v0.1.3-settings-1280-saved.png",
+      "bytes": 154327,
+      "sha256": "a52992d2c461c756ba8d16f48d11d789354ec40a3f81fa6099f637ec7a43a427",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "name": "rights-ledger-v0.1.3-settings-1280-refreshed.png",
+      "bytes": 151665,
+      "sha256": "50b67c63f64b46f4ea68ef81e3373009e6ed6702dbfd454fcdb85745ba558bd1",
+      "width": 1280,
+      "height": 900
+    },
+    {
+      "name": "rights-ledger-v0.1.3-settings-390-saved.png",
+      "bytes": 265837,
+      "sha256": "07a770b188038903e6a37ea2412c573469199729c0213b18832622015e0bb60e",
+      "width": 780,
+      "height": 1688
+    }
+  ],
+  "summary": {
+    "groups": 4,
+    "shots": 4
+  }
+}
