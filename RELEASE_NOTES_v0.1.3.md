@@ -11,7 +11,8 @@
 
 ## 验证
 
-- 33/33 测试通过，coverage 80%；ruff、ruff format、mypy 19 源文件 0 问题。
+- 代码提交 `8c1091a0eadd768af3179dcf6add9d4e29ef5c46`；master CI `46690513899` 三个 job 全 success。
+- CI 33/33、coverage 80.44%、ruff、format、mypy 19 源文件 0 问题；Docker `/health` version 0.1.3。
 - 设置页桌面与手机均无横向溢出；保存后的设置文件与页面值一致。
 - 手机为 Playwright 390×844、DPR 2 视口模拟，不是真机。
 
