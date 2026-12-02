@@ -15,5 +15,5 @@
 
 - 本机：37/37 通过，coverage 78.86%；`ruff check .` 通过；`mypy rights_ledger` 20 个源文件 0 问题。
 - UI 证据：`scripts/capture_review_v014.py` 起真实 uvicorn + 本地桩，Chromium 抓 6 张截图、复核 UI JSON、复核 Markdown 与桩轨迹；见 `docs/V0.1.4-VERIFICATION.md`。
-- 代码提交与 master CI run 号在推送并回读后补写；tag 与 Release 并入整批交付阶段统一处理。
+- 代码提交 `557782a`，master CI run [`46906613297`](https://github.com/wushiyi105-jpg/rights-ledger/actions/runs/46906613297) success：37/37 通过，coverage 78.86%，Docker 健康检查 `version=0.1.4`；tag 与 Release 并入整批交付阶段统一处理。
 - 边界：手机为 Playwright 视口模拟，不是真机；真实模型 Key、真实用户试用、弱网/旧安卓未验证；本地桩不代表真实模型输出质量。
