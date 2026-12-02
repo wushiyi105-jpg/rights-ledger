@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+import sqlite3
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -947,6 +949,70 @@ def legacy_records(limit: int = 30) -> list[dict[str, Any]]:
             }
             for row in rows
         ]
+
+
+class ReviewConflict(ValueError):
+    """复核备忘录的页面修订号已过期。"""
+
+    def __init__(self, message: str, current: int | None = None) -> None:
+        super().__init__(message)
+        self.current = current
+
+
+def save_review(source_check_id: str, result: dict[str, Any]) -> str:
+    review_id = uuid4().hex[:12]
+    fields = {"source_check_id": source_check_id, "revision": 1}
+    with SessionLocal.begin() as db:
+        db.add(Record(id=review_id, kind="rights-review", status="draft", fields=fields, result=result))
+    return review_id
+
+
+def get_review(review_id: str) -> dict[str, Any] | None:
+    with SessionLocal() as db:
+        row = db.get(Record, review_id)
+        if row is None or row.kind != "rights-review":
+            return None
+        return {
+            "id": row.id,
+            "kind": row.kind,
+            "status": row.status,
+            "fields": row.fields,
+            "result": row.result,
+            "created_at": row.created_at.isoformat(),
+        }
+
+
+def update_review(review_id: str, body: str, expected_revision: int, edited_at: str) -> int:
+    conn = sqlite3.connect(str(DB_PATH), timeout=8, isolation_level=None)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT fields, result FROM records WHERE id = ?", (review_id,)).fetchone()
+        if row is None:
+            conn.rollback()
+            raise KeyError(review_id)
+        fields = dict(json.loads(row["fields"]))
+        result = dict(json.loads(row["result"]))
+        current = int(fields.get("revision", 1))
+        if current != int(expected_revision):
+            conn.rollback()
+            raise ReviewConflict(f"当前 revision={current}", current)
+        result.setdefault("memo", {})["body"] = body[:6000]
+        result["memo"]["edited_at"] = edited_at
+        result["revision"] = current + 1
+        fields["revision"] = current + 1
+        conn.execute(
+            "UPDATE records SET status='draft', fields=?, result=? WHERE id=?",
+            (json.dumps(fields, ensure_ascii=False), json.dumps(result, ensure_ascii=False), review_id),
+        )
+        conn.commit()
+        return current + 1
+    except Exception:
+        if conn.in_transaction:
+            conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def reset_database() -> None:

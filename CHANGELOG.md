@@ -1,5 +1,13 @@
 # 变更记录
 
+## 0.1.4 · 2026-12-02
+
+- 新增 AI 权利复核台：`app/ai_review.py` 组装计划/逐格上下文、四个受限工具（`plan_context`/`exceptions`/`cell_context`/`review_basis`）、引用解析、判断/解释/备忘录校验与最多 5 步规划收口。
+- 模型端口与 OpenAI 兼容适配器补 `plan_trace/judge_trace/explain_trace/generate_memo`；复核草稿复用旧 `records` 表，备忘录保存走 `expected_revision` 乐观锁，409 保留本次编辑并回填当前 revision。
+- 新增四提示词、复核页模板与复核样式；`tests/test_ai_review.py` 覆盖上下文计数与排除、问题分支工具链、干净分支收口、Web 发起/保存/409 回填/再保存/Markdown 导出。
+- 本机 37/37 通过，coverage 78.86%；`ruff check .` 通过，`mypy rights_ledger` 20 个源文件 0 问题。
+- 边界：手机证据为 Playwright 390×844 视口模拟，不是真机；真实模型连接、真实用户试用与弱网未验证；本地测试桩只证明协议与业务集成。
+
 ## 0.1.3 · 2026-12-01
 
 - 设置页证据补件：新增保存 303、提示出现、去查询串刷新后提示消失且显示名/默认单位保留的回归测试。

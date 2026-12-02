@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 from fastapi import FastAPI, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from rights_ledger.adapters import db
 from rights_ledger.adapters.model_api import OpenAICompatibleClient
 from rights_ledger.app import service
+from rights_ledger.app.ai_review import ReviewError, review_markdown, run_review
 from rights_ledger.app.assistant import generate_draft
 from rights_ledger.domain.checks import rows_by_asset
 from rights_ledger.domain.errors import DomainError, NotFound, RevisionConflict
@@ -383,6 +385,127 @@ def check_zip_download(check_id: str):
 @app.get("/app/checks/{check_id}", response_class=HTMLResponse)
 def check_page(request: Request, check_id: str):
     return _render(request, "check_result.html", _check_context(check_id))
+
+
+def _check_record(check_id: str) -> dict[str, Any] | None:
+    try:
+        return service.check_detail(check_id)
+    except NotFound:
+        return None
+
+
+def _review_view(
+    request: Request,
+    check: dict[str, Any] | None,
+    review: dict[str, Any] | None,
+    error: str = "",
+    saved: bool = False,
+    status_code: int = 200,
+) -> HTMLResponse:
+    return TEMPLATES.TemplateResponse(
+        request,
+        "ai_review.html",
+        {
+            "check": check,
+            "review": review,
+            "ai": settings_store.ai_view(),
+            "error": error,
+            "saved": saved,
+            "active": "checks",
+        },
+        status_code=status_code,
+    )
+
+
+@app.get("/app/checks/{check_id}/review", response_class=HTMLResponse)
+def review_page(request: Request, check_id: str):
+    check = _check_record(check_id)
+    if check is None:
+        return PlainTextResponse("核验单不存在", status_code=404)
+    return _review_view(request, check, None)
+
+
+@app.post("/app/checks/{check_id}/review")
+def review_run(request: Request, check_id: str, confirm_send: str = Form("")):
+    check = _check_record(check_id)
+    if check is None:
+        return PlainTextResponse("核验单不存在", status_code=404)
+    if confirm_send != "1":
+        return _review_view(request, check, None, error="请先勾选确认发送范围，再让模型复核。", status_code=400)
+    config = settings_store.ai_config()
+    if config is None:
+        return _review_view(
+            request,
+            check,
+            None,
+            error="尚未保存完整的 Base URL、模型名和 Key；请先到模型设置，或继续手工核验。",
+        )
+    try:
+        review = run_review(check, build_model_client(config), model_label=config["model"])
+    except (ModelError, ReviewError, SettingsError) as exc:
+        message = exc.message if isinstance(exc, ModelError) else str(exc)
+        return _review_view(request, check, None, error=message, status_code=400)
+    review_id = db.save_review(check["id"], review)
+    return RedirectResponse(f"/app/reviews/{review_id}", status_code=303)
+
+
+@app.get("/app/reviews/{review_id}.md", response_class=PlainTextResponse)
+def review_export_md(review_id: str):
+    review = db.get_review(review_id)
+    if review is None:
+        return PlainTextResponse("AI 复核记录不存在", status_code=404)
+    return PlainTextResponse(
+        review_markdown(review),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{review_id}.md"'},
+    )
+
+
+@app.get("/app/reviews/{review_id}", response_class=HTMLResponse)
+def review_detail(request: Request, review_id: str, saved: int = 0):
+    review = db.get_review(review_id)
+    if review is None:
+        return PlainTextResponse("AI 复核记录不存在", status_code=404)
+    check = _check_record(str(review["result"].get("source_check_id", "")))
+    if check is None:
+        return PlainTextResponse("原核验单不存在", status_code=404)
+    return _review_view(request, check, review, saved=bool(saved))
+
+
+@app.post("/app/reviews/{review_id}/memo")
+def review_save_memo(
+    request: Request,
+    review_id: str,
+    memo_body: str = Form(""),
+    expected_revision: int = Form(...),
+):
+    review = db.get_review(review_id)
+    if review is None:
+        return PlainTextResponse("AI 复核记录不存在", status_code=404)
+    body = memo_body.strip()
+    if not body:
+        return PlainTextResponse("权利处置备忘录不能为空", status_code=400)
+    result = review["result"]
+    result["memo"]["body"] = body[:6000]
+    result["memo"]["edited_at"] = datetime.now(timezone.utc).isoformat()
+    try:
+        db.update_review(review_id, body, expected_revision, result["memo"]["edited_at"])
+    except db.ReviewConflict as exc:
+        current = db.get_review(review_id)
+        if current is None:
+            return PlainTextResponse("AI 复核记录不存在", status_code=404)
+        check = _check_record(str(current["result"].get("source_check_id", "")))
+        if check is None:
+            return PlainTextResponse("原核验单不存在", status_code=404)
+        current["result"]["memo"]["body"] = body[:6000]
+        return _review_view(
+            request,
+            check,
+            current,
+            error=f"{exc}；你刚才的编辑已保留，可直接再次保存。",
+            status_code=409,
+        )
+    return RedirectResponse(f"/app/reviews/{review_id}?saved=1", status_code=303)
 
 
 def build_model_client(config: dict[str, str]) -> ModelClient:

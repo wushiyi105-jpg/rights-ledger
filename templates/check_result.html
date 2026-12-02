@@ -12,6 +12,7 @@
   <div class="head-actions">
     <span class="status-pill {% if check.status == 'ok' %}good{% else %}warn{% endif %}">{{ '全部符合' if check.status == 'ok' else '仍有待处理' }}</span>
     <a class="btn quiet" href="/app">回本次计划</a>
+    <a class="btn quiet" href="/app/checks/{{ check.id }}/review">AI 复核</a>
     {% if stale %}<a class="btn primary" href="/app/plans/{{ plan.id }}">计划已变更，去核对</a>{% endif %}
   </div>
 </section>
