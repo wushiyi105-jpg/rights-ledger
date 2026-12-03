@@ -14,7 +14,9 @@ from rights_ledger.iface.settings_store import SettingsStore
 
 def _fp() -> str:
     from rights_ledger.iface import web
+
     return web.review_task.config_fingerprint(web.settings_store.ai_config() or {})
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -200,7 +202,11 @@ def test_review_page_save_conflict_and_markdown(clean_db, tmp_path, monkeypatch)
     assert consent.status_code == 200
     assert "复核前确认" in consent.text
 
-    response = client.post("/app/checks/chk-mist-v4/review", data={"confirm_send": "1", "config_fingerprint": _fp()}, follow_redirects=False)
+    response = client.post(
+        "/app/checks/chk-mist-v4/review",
+        data={"confirm_send": "1", "config_fingerprint": _fp()},
+        follow_redirects=False,
+    )
     assert response.status_code == 303
     assert response.headers["location"].startswith("/app/reviews/")
     review_id = response.headers["location"].rsplit("/", 1)[-1]

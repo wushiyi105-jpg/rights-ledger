@@ -27,9 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SLUG = PRODUCT["slug"]
 settings_store = SettingsStore(db.SETTINGS_PATH, default_unit="渠道")
 TEMPLATES = Jinja2Templates(directory=str(ROOT / "templates"))
-TEMPLATES.env.globals["config_fingerprint"] = (
-    lambda: review_task.config_fingerprint(settings_store.ai_config() or {})
-)
+TEMPLATES.env.globals["config_fingerprint"] = lambda: review_task.config_fingerprint(settings_store.ai_config() or {})
 TEMPLATES.env.globals["p"] = PRODUCT
 TEMPLATES.env.globals["channels"] = PRODUCT["channels"]
 TEMPLATES.env.globals["asset_kinds"] = PRODUCT["asset_kinds"]
