@@ -775,6 +775,3 @@ def legacy_redirect():
 @app.get("/help", response_class=HTMLResponse)
 def help_page(request: Request):
     return _render(request, "help.html", {"active": "help"})
-
-
-
