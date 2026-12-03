@@ -959,8 +959,11 @@ class ReviewConflict(ValueError):
         self.current = current
 
 
-def save_review(source_check_id: str, result: dict[str, Any]) -> str:
-    review_id = uuid4().hex[:12]
+def save_review(source_check_id: str, result: dict[str, Any], review_id: str = "") -> str:
+    review_id = review_id or uuid4().hex[:12]
+    with SessionLocal() as db:
+        if db.get(Record, review_id) is not None:
+            return review_id
     fields = {"source_check_id": source_check_id, "revision": 1}
     with SessionLocal.begin() as db:
         db.add(Record(id=review_id, kind="rights-review", status="draft", fields=fields, result=result))
