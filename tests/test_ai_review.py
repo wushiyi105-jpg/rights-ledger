@@ -251,6 +251,7 @@ def test_review_page_save_conflict_and_markdown(clean_db, tmp_path, monkeypatch)
     # 复核草稿落在 legacy records 表，不影响业务核验单。
     assert db.get_review(review_id)["kind"] == "rights-review"
 
+
 def test_same_planner_branches_on_real_tool_result():
     bad = _clean_check()
     bad["snapshot"]["cells"][0]["status"] = "review"
