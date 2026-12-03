@@ -252,11 +252,68 @@ def test_review_page_save_conflict_and_markdown(clean_db, tmp_path, monkeypatch)
     assert db.get_review(review_id)["kind"] == "rights-review"
 
 
-def test_same_planner_branches_on_real_tool_result():
-    bad = _clean_check()
-    bad["snapshot"]["cells"][0]["status"] = "review"
-    bad["snapshot"]["cells"][0]["status_label"] = "待复核"
-    bad["snapshot"]["counts"] = {"planned": 2, "ok": 1, "exceeded": 0, "review": 1, "unplanned": 0}
-    problem = run_review(bad, FakeReviewModel(), model_label="fake-model")
-    clean = run_review(_clean_check(), FakeReviewModel(), model_label="fake-model")
-    assert problem["tool_trace"][1]["tool"] != clean["tool_trace"][1]["tool"]
+class FeedbackModel(FakeReviewModel):
+    """同一份发布计划里按上一步工具的真实返回值改选动作。"""
+
+    def plan_trace(self, context, history):
+        last = history[-1]
+        if last["tool"] == "plan_context":
+            return {"action": "exceptions", "args": {}, "reason": "先读异常格清单"}
+        if last["tool"] == "exceptions":
+            if last.get("error"):
+                return {"action": "finish", "args": {}, "reason": "异常格清单读取失败，停止并请人工确认"}
+            exceptions = last.get("result", {}).get("exceptions") or []
+            if exceptions:
+                first = exceptions[0]
+                return {
+                    "action": "cell_context",
+                    "args": {"cell_key": f"{first['asset_id']}|{first['channel']}"},
+                    "reason": "读到异常格，核对第一格",
+                }
+            return {"action": "review_basis", "args": {}, "reason": "工具返回无异常，改看发布依据"}
+        return {"action": "finish", "args": {}, "reason": "资料足够"}
+
+
+def test_same_planner_branches_on_controlled_tool_result(monkeypatch):
+    import rights_ledger.app.ai_review as review_mod
+
+    check = _clean_check()
+    check["snapshot"]["cells"][0]["status"] = "review"
+    check["snapshot"]["cells"][0]["status_label"] = "待复核"
+    check["snapshot"]["counts"] = {"planned": 2, "ok": 1, "exceeded": 0, "review": 1, "unplanned": 0}
+    real = review_mod.execute_tool
+    mode = {"value": "dirty"}
+
+    def controlled(name, args, context):
+        if name == "exceptions":
+            if mode["value"] == "error":
+                raise review_mod.ReviewError("异常格清单暂时不可读")
+            if mode["value"] == "clean":
+                return {
+                    "exceptions": [],
+                    "exceeded": [],
+                    "review": [],
+                    "count": 0,
+                    "summary": "计划内没有超出或待核实项。",
+                }
+        return real(name, args, context)
+
+    monkeypatch.setattr(review_mod, "execute_tool", controlled)
+    model = FeedbackModel()
+
+    dirty = run_review(check, model, model_label="fake-model")
+    assert dirty["tool_trace"][1]["tool"] == "exceptions"
+    assert dirty["tool_trace"][2]["tool"] == "cell_context"
+    first = dirty["tool_trace"][1]["result"]["exceptions"][0]
+    assert dirty["tool_trace"][2]["args"]["cell_key"] == f"{first['asset_id']}|{first['channel']}"
+
+    mode["value"] = "clean"
+    clean = run_review(check, model, model_label="fake-model")
+    assert clean["tool_trace"][1]["result"]["count"] == 0
+    assert clean["tool_trace"][2]["tool"] == "review_basis"
+
+    mode["value"] = "error"
+    failed = run_review(check, model, model_label="fake-model")
+    assert "不可读" in failed["tool_trace"][1]["error"]
+    assert failed["tool_trace"][2]["tool"] == "finish"
+    assert "读取失败" in failed["tool_trace"][2]["summary"]
