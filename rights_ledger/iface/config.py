@@ -75,4 +75,3 @@ PRODUCT: dict[str, Any] = {
     },
     "layout": "matrix",
 }
-
