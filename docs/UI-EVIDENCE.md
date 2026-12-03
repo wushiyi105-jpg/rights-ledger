@@ -58,3 +58,8 @@
 | `assets/shots/rights-ledger-v0.1.3-settings-390-saved.png` | 780×1688（390×844，DPR 2） | 手机保存提示与值，无横向溢出 |
 
 UI JSON：`assets/evidence/rights-ledger-v0.1.3-settings-ui.json`，SHA-256 `4262d3c4d29f5a7864d13f01f350987db3cf567b7a5fe98285901fd77f60304f`；4 组检查全 true。手机为视口模拟，不是真机。
+
+## 真实路由截图（D5）
+
+- 截图不是离线模板渲染：同提交启动 uvicorn，SQLite 中创建真实暂停任务，Playwright 访问 `/app/review-tasks/{task_id}`。
+- 宽度：1280 / 768 / 390 / 360；证据 JSON 同时记录取消 POST、恢复 POST 与完成态页面检查。
