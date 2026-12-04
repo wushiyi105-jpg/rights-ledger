@@ -1,6 +1,6 @@
 [project]
 name = "rights-ledger"
-version = "0.1.9"
+version = "0.1.10"
 description = "发布权利档案夹：素材、授权证据、期限渠道与逐格核验。"
 readme = "README.md"
 requires-python = ">=3.10"
